@@ -1,5 +1,9 @@
 /* 행아웃윗미 스타일 — 색상 변수, 레이아웃, 컴포넌트 */
 
+/* ===== 색상 변수 =====
+   var(--red)처럼 이름으로 여기저기서 씀. 여기 값만 바꾸면 사이트 전체 색이 바뀜
+   --bg 배경 · --soft 옅은 회색 칸 · --ink 글자 · --mute 흐린 글자 · --line 테두리 · --red 포인트 빨강
+   --l1 · --l2 · --l3 = 참여 수준 색 (초보 초록 · 중급 주황 · 고급 빨강) */
 :root {
   --bg:#fff;
   --soft:#f5f5f7;
@@ -12,6 +16,7 @@
   --l3:#d6264a;
   color-scheme:light;
 }
+/* 컴퓨터가 다크 모드면 자동으로 어두운 색으로 바꿈 */
 @media (prefers-color-scheme:dark) {
   :root:not([data-theme="light"]) {
     --bg:#15161a;
@@ -24,6 +29,7 @@
   }
 }
 
+/* 다크 모드를 직접 켤 때 (html 태그에 data-theme="dark") */
 :root[data-theme="dark"] {
   --bg:#15161a;
   --soft:#1f2026;
@@ -33,6 +39,7 @@
   --red:#ff5a5a;
   color-scheme:dark;
 }
+/* ===== 기본 설정 (모든 페이지 공통) ===== */
 * {
   box-sizing:border-box;
 }
@@ -67,11 +74,13 @@ button {
   outline:2px solid var(--red);
   outline-offset:2px;
 }
+/* .in = 가운데에 모은 본문 영역 (최대 폭 1200px) */
 .in {
   max-width:1200px;
   margin:0 auto;
   padding:0 20px;
 }
+/* ===== 맨 위 줄 (로그인 · 로그아웃 링크) ===== */
 .roof {
   background:var(--soft);
   font-size:13px;
@@ -86,6 +95,7 @@ button {
 .roof a {
   color:var(--mute);
 }
+/* ===== 로고 + 메뉴 줄 (.menu a.on = 지금 보고 있는 메뉴) ===== */
 .gnbw {
   position:sticky;
   top:env(safe-area-inset-top,0px);
@@ -130,6 +140,7 @@ button {
   color:var(--red);
   border-color:var(--red);
 }
+/* 휴대폰처럼 좁은 화면에서는 메뉴를 작게 */
 @media(max-width:700px) {
   .menu a {
     padding:8px 11px;
@@ -143,6 +154,7 @@ button {
   }
 }
 
+/* ===== 홈 화면 맨 위 빨간 소개 배너 ===== */
 .hero {
   background:linear-gradient(110deg,#e71b1b,#ff7a3a);
   color:#fff;
@@ -160,12 +172,15 @@ button {
   font-size:17px;
   opacity:.92;
 }
+/* 휴대폰에서는 배너 제목을 작게 */
 @media(max-width:700px) {
   .hero h1 {
     font-size:27px;
   }
 }
 
+/* ===== 버튼 =====
+   .btn 기본 · .r 빨강 · .w 흰색 (빨간 배경 위) · .o 테두리만 · .sm 작은 버튼 · .ab 카드 아래 큰 버튼 */
 .btn {
   border:1px solid var(--ink);
   background:var(--ink);
@@ -199,6 +214,7 @@ button {
   opacity:.55;
   cursor:default;
 }
+/* ===== 섹션 제목 줄 (예: [주][요] 공모전  더보기 ›) ===== */
 .sec {
   margin:46px 0;
 }
@@ -235,11 +251,14 @@ button {
   color:var(--mute);
   font-weight:400;
 }
+/* 페이지 큰 제목 */
 h2.pt {
   margin:34px 0 14px;
   font-size:28px;
   font-weight:900;
 }
+/* ===== 카드 목록 =====
+   .grid 카드를 격자로 나란히 · .box 흰 상자 · .card 팀/공모전 카드 */
 .grid {
   display:grid;
   grid-template-columns:repeat(auto-fill,minmax(270px,1fr));
@@ -285,6 +304,7 @@ h2.pt {
   padding:9px;
   border-radius:4px;
 }
+/* 참여 수준 딱지 (.l1 초보 · .l2 중급 · .l3 고급) */
 .lv {
   display:inline-block;
   font-size:12px;
@@ -302,6 +322,7 @@ h2.pt {
 .l3 {
   background:var(--l3);
 }
+/* 직무 태그 (기획, 디자인 …) · .rl.tdo = '해야할 일' 태그 */
 .rl {
   display:inline-block;
   font-size:12px;
@@ -315,6 +336,7 @@ h2.pt {
   border-color:var(--red);
   color:var(--red);
 }
+/* .m 흐린 작은 글자 · .red 빨간 글자 */
 .m {
   color:var(--mute);
   font-size:13px;
@@ -323,6 +345,7 @@ h2.pt {
   color:var(--red);
   font-weight:700;
 }
+/* 공모전 포스터 카드 (그라데이션 배경) */
 .poster {
   position:relative;
   aspect-ratio:4/3;
@@ -355,6 +378,7 @@ h2.pt {
   font-weight:900;
   letter-spacing:-.8px;
 }
+/* 탭 버튼 줄 (게시판 단계, 팀채팅 탭 등). 고른 탭은 .on · .tp = 탭 바로 밑 상자 */
 .tabs {
   display:flex;
   border-bottom:2px solid var(--ink);
@@ -376,6 +400,7 @@ h2.pt {
   border-top:0;
   border-radius:0 0 6px 6px;
 }
+/* ===== 입력 칸 · 가로 한 줄 배치(.row) ===== */
 .row {
   display:flex;
   gap:8px;
@@ -409,6 +434,7 @@ select {
 input[type=checkbox] {
   width:auto;
 }
+/* .it = 목록 한 줄 (왼쪽 내용, 오른쪽 버튼) · .empty = "없어요" 안내 */
 .it {
   display:flex;
   justify-content:space-between;
@@ -427,6 +453,7 @@ input[type=checkbox] {
   color:var(--mute);
   padding:14px 0;
 }
+/* .two = 두 칸 나란히 (좁은 화면에서는 한 칸) */
 .two {
   display:grid;
   grid-template-columns:1fr 1fr;
@@ -441,6 +468,8 @@ input[type=checkbox] {
   }
 }
 
+/* ===== 달력 (팀채팅 · 마이페이지 캘린더) =====
+   .ch 위쪽 "2026년 11월 ‹ ›" · .cal 날짜 칸들 · .d.t 고른 날짜 · .cal i 일정 색 점 */
 .ch {
   display:flex;
   justify-content:space-between;
@@ -486,6 +515,7 @@ input[type=checkbox] {
   border-radius:50%;
   margin:2px 1px 0;
 }
+/* ===== 팀채팅: 채팅 창과 말풍선 (.mg.me = 내가 보낸 것) · .ck 작은 체크 버튼 ===== */
 .msgs {
   height:360px;
   overflow-y:auto;
@@ -529,12 +559,14 @@ input[type=checkbox] {
   color:var(--l1);
   font-weight:700;
 }
+/* 공지 첨부 이미지 */
 .nt img {
   max-width:100%;
   max-height:220px;
   border-radius:4px;
   margin-top:6px;
 }
+/* ===== 팀채팅: 투표 막대 (.vf = 표 수만큼 차오르는 부분) ===== */
 .vb {
   position:relative;
   display:flex;
@@ -559,6 +591,7 @@ input[type=checkbox] {
 .vb span {
   position:relative;
 }
+/* (.avt · .avb는 지금 js에서 안 쓰는 예전 시간 조율 표 스타일) */
 .avt {
   border-collapse:collapse;
   width:100%;
@@ -589,6 +622,7 @@ input[type=checkbox] {
 .avb.best {
   outline:2px solid var(--red);
 }
+/* ===== 마이페이지: 별점 · 후기 별점 고르기(.rate) ===== */
 .stars {
   color:#f5a300;
   letter-spacing:2px;
@@ -603,6 +637,7 @@ input[type=checkbox] {
 .rate button.on {
   color:#f5a300;
 }
+/* 상태 딱지 (.st.a 초록 · .st.w 주황 · .st.c 파랑) */
 .st {
   font-size:12px;
   font-weight:700;
@@ -620,10 +655,12 @@ input[type=checkbox] {
 .st.c {
   background:#2b6de0;
 }
+/* 작은 소제목 (예: 수상내역, 받은 신청서) */
 .sh {
   font-weight:700;
   margin:14px 0 2px;
 }
+/* ===== 맨 아래 안내 문구 ===== */
 footer {
   background:var(--soft);
   padding:26px 0;
@@ -631,6 +668,7 @@ footer {
   font-size:13px;
   margin-top:60px;
 }
+/* ===== 팝업 창: .md 어두운 배경 · .bx 창 · .on 붙으면 보임 ===== */
 .md {
   position:fixed;
   inset:0;
@@ -652,6 +690,7 @@ footer {
   max-height:90vh;
   overflow:auto;
 }
+/* ===== 아래쪽 알림 (toast) · .on 붙으면 보임 ===== */
 .toast {
   position:fixed;
   left:50%;

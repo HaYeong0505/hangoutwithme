@@ -1,15 +1,18 @@
 // 주요공모전 화면: 공모전 목록(직군 필터 · 정렬)과 공모전 상세
 // [주요공모전 파트] 상세(pCDetail): 공모전 내용 / 참여 가능 직군 / 이 공모전에 해당하는 팀
-// 팀(TM)은 서버에서 불러온 모집글이고, t.cid(공모전 번호)는 actions.js의 loadAll에서 연결해요
+// 팀(TM)은 서버에서 불러온 모집글이고, t.cid(공모전 번호)는 actions.js의 loadAll에서 연결
 
 const tOf=id=>TM.filter(t=>t.cid===id),open=t=>!isClosed(t); // 이 공모전의 팀 / 아직 모집 중인 팀
-const gi=c=>GR[C.indexOf(c)%4]; // 홈 포스터와 같은 색을 쓰도록 C 안의 순서로 색을 골라요
+const gi=c=>GR[C.indexOf(c)%4]; // 홈 포스터와 같은 색을 쓰도록 C 안의 순서로 색을 고름
 
+// cCard(공모전) = 주요공모전 목록의 공모전 카드 한 장 (모집 중인 팀 수 포함)
 function cCard(c){const n=tOf(c.id).filter(open).length;
 return `<article class="card"><a class="poster" href="#contest/${c.id}" style="background:linear-gradient(150deg,${gi(c)})"><span class="m" style="color:#fff">${E(c.h)} · <b style="font-size:13px">${dd(c.d)}</b></span><b>${E(c.t)}</b></a>
 <p class="m" style="margin:0">${E(c.info)}</p><div><span class="m">참여 가능 직군</span><br>${rl(c.roles)}</div>
 <div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;gap:8px"><span class="m">마감 ${md(c.d)} · 모집 중인 팀 <b class="red">${n}</b></span><a class="btn sm o" href="#contest/${c.id}">자세히 보기</a></div></article>`}
 
+// pContest(번호) = 주요공모전 목록 (#contest). 번호가 있으면(#contest/2) 상세 화면으로 넘김
+//   rs = 직군 탭 목록, sk = 정렬 기준 (d 마감 임박순 · n 모집 중인 팀 많은순 · p 최근 접수 시작순)
 function pContest(q){if(q)return pCDetail(q);
 const rs=["전체",...new Set(C.flatMap(c=>c.roles))];
 let l=C.filter(c=>S.cr==="전체"||c.roles.includes(S.cr));
@@ -20,6 +23,7 @@ return `<div class="in"><h2 class="pt">주요공모전</h2><p class="m" style="m
 <div class="row" style="justify-content:space-between;margin-top:14px"><span class="m">공모전 ${l.length}개</span><select id="csort" aria-label="정렬" style="max-width:180px;flex:none"><option value="d" ${S.cs==="d"?"selected":""}>마감 임박순</option><option value="n" ${S.cs==="n"?"selected":""}>모집 중인 팀 많은순</option><option value="p" ${S.cs==="p"?"selected":""}>최근 접수 시작순</option></select></div>
 <div class="grid" style="margin-top:8px">${l.map(cCard).join("")||`<p class="empty">이 직군으로 참여할 수 있는 공모전이 없어요.</p>`}</div></div>`}
 
+// pCDetail(번호) = 공모전 상세 (#contest/번호): 배너 → 공모전 내용 · 참여 가능 직군 → 이 공모전의 팀 목록
 function pCDetail(q){const c=C.find(x=>x.id===+q);
 if(!c)return `<div class="in"><h2 class="pt">주요공모전</h2><div class="box"><p class="empty">없는 공모전이에요.</p><a class="btn o" href="#contest">목록으로</a></div></div>`;
 const ts=tOf(c.id),fl=ts.filter(t=>S.ctr==="전체"||t.need.includes(S.ctr)),closed=dn(c.d)<0;

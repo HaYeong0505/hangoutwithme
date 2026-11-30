@@ -1,0 +1,164 @@
+# server.js — 서버 (API · DB)
+
+**담당:** API 담당. 고치기 전에 단톡방에 말하기. 고친 뒤엔 `Ctrl + C` → `npm start`로 다시 켜야 반영됨.
+
+[← 목차](README.md)
+
+---
+
+## 기본 읽는 법
+
+```js
+app.post("/api/posts/:id/apply", requireUser, (req, res) => {
+//  ①방식   ②주소 (:id 자리에 번호)  ③문지기    ④할 일
+  const p = findPost(+req.params.id);        // 주소의 :id → req.params.id
+  const intro = req.body.intro;              // 화면이 보낸 내용 → req.body
+  if (!p) return res.status(404).json({ error: "없는 글" });  // 실패: 이 글자가 화면 토스트에 뜸
+  res.json({ ok: true });                    // 성공 답
+});
+```
+
+| 방식 | 뜻 |
+|---|---|
+| `get` | 불러오기 |
+| `post` | 새로 만들기 / 동작하기 |
+| `put` | 고치기 (통째로 바꾸기) |
+| `delete` | 지우기 |
+
+| 문지기 | 통과 조건 |
+|---|---|
+| (없음) | 누구나 |
+| `requireUser` | 로그인 + 계정 정상. 통과하면 `req.user`에 회원 정보 |
+| `requireMember` | 그 팀 팀원(팀장 또는 참여 중). `req.team` · `req.lead`(팀장?) · `req.editor`(수정 권한?) |
+| `requireAdmin` | 관리자 |
+
+DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(...)` = 넣기·고치기·지우기.
+
+---
+
+## DB 표 (data.db)
+
+| 표 | 내용 |
+|---|---|
+| `users` | 회원: 아이디 · 이름 · 이메일 · 비밀번호 해시 · 역할 · 상태 · 사유 · 정지 해제일 · 마지막 접속 · 채팅 상태 |
+| `posts` | 모집글(= 팀): 팀장 · 공모전 이름 · 팀명 · 단계 · 조건 · 정원 · 직무(JSON) · 팀원(JSON) · 상태 · 블라인드 |
+| `apps` | 지원서: 모집글 · 지원자 · 직무 · 자기소개 · 상태(`st`) · 프로필 공유 여부 |
+| `reports` | 신고: 종류(post · user · msg) · 대상 · 신고자 · 사유 · 상태 · 처리 메모 |
+| `profiles` | 마이페이지 프로필 (소속 + 목록들 JSON) |
+| `team_nt` · `team_msgs` · `team_msg_ck` · `team_lib` · `team_vt` · `team_vt_pick` · `team_ev` · `team_av` | 팀채팅: 공지 · 채팅 · 확인 체크 · 자료 · 투표 · 투표 선택 · 일정 · 시간 조율 |
+| `team_editors` · `team_chat_block` | 수정 권한 받은 팀원 · 팀별 채팅 제한 |
+| `files` | 업로드 파일 정보 (실제 파일은 `uploads/` 폴더) |
+| `sessions` · `app_settings` | 로그인 세션 · 세션 비밀 키 |
+
+> 새 칸이 필요하면 `addCol("표", "칸", "TEXT")`. 기존 data.db를 안 지워도 칸이 생김.
+
+### 지원 상태 `st` 흐름
+```
+지원 ─▶ w 대기 ─┬─ 팀장 합격 ─▶ p ─┬─ 지원자 확인 ─▶ a 참여 중 (팀원 목록에 추가)
+               │                 └─ 불참여 ─────▶ x
+               ├─ 팀장 불합격 ─▶ r ── 지원자 확인 ─▶ rc
+               └─ 지원 취소 ─────────────────────▶ x
+               (참여 중에 팀장이 내보내면 ▶ k → 같은 팀에 다시 지원 못 함)
+```
+
+### 회원 상태 `status`
+`active` 정상 · `suspended` 일시 정지(기간 끝나면 자동 해제) · `banned` 영구 차단 · `dormant` 휴면(90일 미접속, 로그인하면 풀림) · `withdrawn` 탈퇴(30일 보관) · `purged` 파기(이름 · 이메일 · 비밀번호 지움)
+→ `sweep()`이 1시간마다 자동 정리. 숫자는 맨 위 `DORMANT_DAYS` · `PURGE_DAYS`에서 바꿈.
+
+---
+
+## 주요 함수
+
+| 함수 | 하는 일 |
+|---|---|
+| `findUser` · `findPost` · `findApp` | 번호/아이디로 한 줄 찾기 |
+| `pub(회원)` | 화면에 보낼 회원 정보 (비밀번호 해시 빼고) |
+| `postOut(글, 보는 사람)` | DB 모집글 → 화면 모양. 팀원 JSON을 `"이름(직무)"` 글자로, `mine` 붙이기 |
+| `readPostBody(내용)` | 모집글 작성·수정 값 검사 |
+| `withdraw(아이디, 사유)` | 탈퇴 처리 + 진행 중 지원 취소 |
+| `purgeUser(아이디)` | 개인정보 파기 (기록은 "탈퇴한 회원"으로 남김) |
+| `sweep()` | 상태 자동 정리 |
+| `isMember(글, 아이디)` | 팀원인지 (팀장 또는 `st='a'`) |
+| `isLocal(req)` | 이 PC에서 직접 접속했는지 (관리자 로그인 허용 판단) |
+| `chatState(팀, 회원)` | 이 팀에서 채팅 가능한지 (`global` > `banned` > `muted` > `ok`) |
+| `profOf(아이디)` | 저장된 프로필 (없으면 빈 프로필) |
+| `str` · `isDate` · `isUrl` · `textList` | 입력값 정리 · 검사 |
+
+---
+
+## API 목록
+
+### 회원
+| 요청 | 누가 | 하는 일 |
+|---|---|---|
+| `POST /api/signup` | 누구나 | 가입 `{id, pw, name, email}` → 바로 로그인 |
+| `POST /api/login` | 누구나 | 로그인 `{id, pw}`. 정지 · 차단 · 탈퇴면 거절, 휴면이면 풀어 줌 |
+| `GET /api/me` | 누구나 | 지금 로그인한 사람 (안 했으면 401) |
+| `POST /api/logout` | 누구나 | 로그아웃 |
+| `DELETE /api/me` | 로그인 | 탈퇴 `{pw}` |
+
+### 모집글 · 지원
+| 요청 | 누가 | 하는 일 |
+|---|---|---|
+| `GET /api/posts` | 누구나 | 게시판 목록 (블라인드는 작성자에게만, 탈퇴 회원 글은 숨김) |
+| `POST /api/posts` | 로그인 | 작성 → 작성자가 팀장 |
+| `PUT /api/posts/:id` | 팀장 | 수정 |
+| `DELETE /api/posts/:id` | 팀장 | 삭제 (지원서 · 팀채팅 · 첨부 파일까지) |
+| `POST /api/posts/:id/apply` | 로그인 | 지원 `{role, intro, share}` → `st='w'` |
+| `POST /api/apps/:id/cancel` | 지원자 | 대기 중일 때 취소 → `x` |
+| `GET /api/my/apps` | 로그인 | 내가 지원한 목록 |
+| `GET /api/my/recv` | 로그인 | 내 팀에 온 대기 중 신청서 (+ 지원자 프로필) |
+| `POST /api/apps/:id/decide` | 팀장 | 합격/불합격 `{ok}` → `p` / `r` |
+| `POST /api/apps/:id/confirm` | 지원자 | 결과 확인. 합격이면 팀원 목록에 추가 → `a` |
+| `POST /api/apps/:id/skip` | 지원자 | 합격했지만 불참여 → `x` |
+
+### 마이페이지 · 신고
+| 요청 | 누가 | 하는 일 |
+|---|---|---|
+| `GET /api/me/profile` | 로그인 | 내 프로필 |
+| `PUT /api/me/profile` | 로그인 | 프로필 통째로 저장 (길이 · 개수 제한, 포폴은 http(s) 링크만) |
+| `GET /api/report-reasons` | 누구나 | 신고 사유 목록 |
+| `POST /api/reports` | 로그인 | 모집글/회원 신고 |
+
+### 팀채팅 (`:pid` = 모집글 번호, 전부 팀원만)
+| 요청 | 하는 일 |
+|---|---|
+| `GET /api/teams/:pid` | 방 전체 `{nt, msgs, lib, vt, ev, av, perm, members}` (members는 팀장에게만) |
+| `POST …/upload?name=파일명` | 파일 올리기 (jpg · png · pdf · mp4, 50MB까지) |
+| `GET /api/files/:fid` | 파일 열기 (`?dl=1`이면 내려받기) |
+| `POST …/nt` · `PUT …/nt/:id` | 공지 작성 · 수정 (팀장 · 수정 권한) |
+| `POST …/msgs` | 채팅 보내기 (채팅 제한이면 거절) |
+| `POST …/msgs/:id/check` | 확인 체크 켜고 끄기 |
+| `POST …/msgs/:id/report` | 채팅 신고 → 그 사람은 이 팀에서 채팅 정지(관리자 확인까지) |
+| `POST …/lib` | 자료 추가 (파일 또는 링크) |
+| `POST …/vt` · `PUT …/vt/:id` | 투표 만들기 · 수정 |
+| `POST …/vt/:id/pick` | 투표 `{o}` (같은 거 다시 = 취소) |
+| `POST …/ev` · `PUT …/ev/:id` | 일정 추가 · 수정 (팀장 · 수정 권한) |
+| `POST …/ev/:id/done` | 할 일 완료 켜고 끄기 |
+| `POST …/avail` | 시간 조율 `{d, h}` 켜고 끄기 |
+| `DELETE …/:kind/:id` | 공지 · 자료 · 투표 · 일정 삭제 (`kind` = nt · lib · vt · ev) |
+| `POST …/members/:uid/editor` | 팀장: 수정 권한 `{on}` |
+| `POST …/members/:uid/kick` | 팀장: 내보내기 → `k` |
+
+### 관리자 (전부 관리자만)
+| 요청 | 하는 일 |
+|---|---|
+| `GET /api/admin/users?q=&status=` | 회원 목록 · 검색 |
+| `GET /api/admin/policy` | 정책 숫자 (휴면 · 파기 기간 등) |
+| `POST /api/admin/users/:id/action` | 상태 바꾸기 `{action, days, reason}` (suspend · ban · dormant · withdraw · activate · restore · purge · chatBan · chatRestore) |
+| `GET /api/admin/posts?q=` | 모집글 전부 (블라인드 · 탈퇴 회원 글 포함) |
+| `POST /api/admin/posts/:id/blind` | 블라인드 `{blind, reason}` |
+| `POST /api/admin/posts/:id/status` | 모집 상태 `{status: open/closed}` |
+| `GET /api/admin/matching` | 매칭 현황 숫자 · 팀별 · 최근 활동 |
+| `GET /api/admin/reports?status=` | 신고 목록 |
+| `POST /api/admin/reports/:id` | 신고 상태 `{status, note}` |
+| `POST /api/admin/reports/:id/chat` | 채팅 신고 처리 `{action: restore/ban}` (그 팀에만 적용) |
+
+---
+
+## 보안 관련 (건드릴 때 조심)
+- **비밀번호는 bcrypt 해시로만 저장.** 응답에 해시 안 넣음(`pub`)
+- **관리자는 localhost에서만** 로그인됨 (`isLocal`, `adminBlocked`). 터널로 들어오면 일반 오류로 거절
+- 세션 비밀 키는 코드에 없음. 처음 실행 때 만들어서 data.db에 보관 → **data.db는 절대 GitHub에 올리면 안 됨**
+- 공개하는 파일은 `index.html`, `css/`, `js/`, `logo.png`만. data.db · server.js는 주소로 못 엶
+- 업로드 파일은 확장자로 형식을 정하고, 팀원만 열 수 있음

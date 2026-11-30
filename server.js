@@ -1,3 +1,16 @@
+// ===== 행아웃윗미 서버 (Node.js + Express) =====
+// npm start로 켜면 http://localhost:3000 에서 화면 파일(index.html, js, css)을 보내 주고,
+// 화면이 부르는 /api/... 주소에 답함. 데이터는 전부 이 폴더의 data.db(SQLite)에 저장됨.
+//
+// 읽는 법: app.get("/api/주소", ...)   = 데이터 달라는 요청 (불러오기)
+//          app.post / app.put        = 새로 만들기 / 고치기,  app.delete = 지우기
+//          requireUser = 로그인한 사람만, requireMember = 그 팀 팀원만, requireAdmin = 관리자만
+//          req.body = 화면이 보낸 내용, req.params.id = 주소 안의 :id 자리, res.json(...) = 화면에 돌려주는 답
+//          res.status(400).json({ error: "..." }) = 실패. 이 error 글자가 화면 토스트에 그대로 뜸
+//
+// 순서: 설정 → DB 표 만들기 → 회원 → 모집글 → 지원(매칭) → 마이페이지 → 신고 → 팀채팅 → 관리자 → 서버 켜기
+//
+// 아래는 쓰는 라이브러리: express 웹 서버 · express-session 로그인 유지 · bcrypt 비밀번호 암호화 · better-sqlite3 DB
 const express = require("express");
 const session = require("express-session");
 const bcrypt = require("bcrypt");
@@ -6,29 +19,32 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-// 팀채팅 첨부 파일 저장 폴더 (인터넷에 직접 공개되지 않고, /api/files/:id 로 팀원만 열 수 있어요)
+// 팀채팅 첨부 파일 저장 폴더 (인터넷에 직접 공개되지 않고, /api/files/:id 로 팀원만 열 수 있음)
 const UPLOAD_DIR = path.join(__dirname, "uploads");
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 const MAX_UPLOAD_MB = 50;
-// 올릴 수 있는 파일: 확장자로 형식을 정해요 (브라우저가 보낸 형식은 믿지 않아요)
+// 올릴 수 있는 파일: 확장자로 형식을 정함 (브라우저가 보낸 형식은 믿지 않음)
 const FILE_TYPES = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".pdf": "application/pdf", ".mp4": "video/mp4" };
 
-// ===== 정책 값 (여기서 숫자만 바꾸면 돼요) =====
+// ===== 정책 값 (여기서 숫자만 바꾸면 됨) =====
 const DORMANT_DAYS = 90;        // 마지막 로그인 후 이 기간이 지나면 휴면
 const PURGE_DAYS = 30;          // 탈퇴 후 이 기간이 지나면 개인정보 파기(익명화)
 const SUSPEND_DAYS = [1, 3, 7, 30]; // 관리자가 고를 수 있는 일시 정지 기간
 const REPORT_REASONS = ["스팸·홍보", "욕설·비방", "허위 정보", "부적절한 내용", "기타"];
 
+// now() = 지금 시각, daysAgo(n) = n일 전, daysLater(n) = n일 뒤 (모두 "2026-11-26T..." 형식 글자)
 const now = () => new Date().toISOString();
 const daysAgo = n => new Date(Date.now() - n * 864e5).toISOString();
 const daysLater = n => new Date(Date.now() + n * 864e5).toISOString();
 
-// ===== DB 준비 (data.db 파일이 없으면 자동으로 만들어져요) =====
-const db = new Database(path.join(__dirname, "data.db")); // 어느 폴더에서 실행해도 server.js 옆의 data.db를 써요
+// ===== DB 준비 (data.db 파일이 없으면 자동으로 만들어짐) =====
+const db = new Database(path.join(__dirname, "data.db")); // 어느 폴더에서 실행해도 server.js 옆의 data.db를 씀
+// users 표 = 회원 (id 아이디, hash 암호화된 비밀번호, name 이름, email 이메일 + 아래 addCol로 늘린 칸들)
 db.exec(`CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, name TEXT, email TEXT, hash TEXT
 )`);
-// 기존 users 테이블에 없는 칸만 추가해요 (기존 회원 정보는 그대로 유지)
+// 기존 users 테이블에 없는 칸만 추가 (기존 회원 정보는 그대로 유지)
+// addCol(표, 칸 이름, 종류) = 그 표에 칸이 없으면 새로 추가. 기존 data.db를 지우지 않고 칸을 늘릴 때 씀
 const addCol = (table, col, def) => {
   if (!db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === col))
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
@@ -42,14 +58,14 @@ addCol("users", "created_at", "TEXT");
 addCol("users", "withdrawn_at", "TEXT");
 addCol("users", "chat_status", "TEXT DEFAULT 'ok'"); // 전체 채팅 권한(관리자가 회원 관리에서 직접 설정): ok | banned 모든 팀채팅에서 박탈
 addCol("users", "chat_reason", "TEXT");
-// 기존 회원은 기록이 없으니 지금 시각으로 채워서 바로 휴면이 되지 않게 해요
+// 기존 회원은 기록이 없으니 지금 시각으로 채워서 바로 휴면이 되지 않게 함
 db.prepare("UPDATE users SET last_login=? WHERE last_login IS NULL").run(now());
 db.prepare("UPDATE users SET created_at=? WHERE created_at IS NULL").run(now());
 db.prepare("UPDATE users SET status='active' WHERE status IS NULL").run();
 
 // ===== 관리자 계정 자동 생성 =====
-// 새로 받은 사람(빈 data.db)도 바로 관리자 화면을 쓸 수 있게, 관리자가 한 명도 없으면 admin 계정을 만들어요
-// 비밀번호: 환경변수 ADMIN_PW가 있으면 그 값, 없으면 1 (관리자 로그인은 이 PC의 localhost에서만 돼요)
+// 새로 받은 사람(빈 data.db)도 바로 관리자 화면을 쓸 수 있게, 관리자가 한 명도 없으면 admin 계정을 만듦
+// 비밀번호: 환경변수 ADMIN_PW가 있으면 그 값, 없으면 1 (관리자 로그인은 이 PC의 localhost에서만 됨)
 if (!db.prepare("SELECT 1 FROM users WHERE role='admin'").get()) {
   if (db.prepare("SELECT 1 FROM users WHERE id='admin'").get()) {
     console.warn("[주의] 'admin' ID를 일반 회원이 쓰고 있어서 관리자 계정을 자동으로 만들지 못했어요.");
@@ -63,7 +79,7 @@ if (!db.prepare("SELECT 1 FROM users WHERE role='admin'").get()) {
 
 // ===== 세션 비밀 키 =====
 // 코드에 적어 두면 GitHub에 그대로 공개되니까, 환경변수 SESSION_SECRET을 쓰거나
-// 없으면 처음 실행할 때 무작위로 만들어 data.db에 보관해요 (PC마다 다른 키가 생겨요)
+// 없으면 처음 실행할 때 무작위로 만들어 data.db에 보관 (PC마다 다른 키가 생김)
 db.exec("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)");
 const SESSION_SECRET = process.env.SESSION_SECRET || (() => {
   const row = db.prepare("SELECT value FROM app_settings WHERE key='session_secret'").get();
@@ -73,6 +89,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET || (() => {
   return v;
 })();
 
+// posts 표 = 모집글 (= 팀). owner 팀장 ID (비어 있으면 예시 글), mem 팀원 목록, need 모집 직무
 db.exec(`CREATE TABLE IF NOT EXISTS posts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   owner TEXT, owner_name TEXT,          -- owner가 NULL이면 예시 모집글
@@ -83,12 +100,15 @@ db.exec(`CREATE TABLE IF NOT EXISTS posts (
   blinded INTEGER DEFAULT 0, blind_reason TEXT,
   created_at TEXT
 )`);
+// apps 표 = 지원서. pid 모집글 번호, uid 지원자, st 상태:
+//   w 대기 · p 합격(지원자 확인 전) · r 불합격(확인 전) · a 참여 중 · rc 불합격 확인함 · x 불참여·취소 · k 내보냄
 db.exec(`CREATE TABLE IF NOT EXISTS apps (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   pid INTEGER, uid TEXT, uname TEXT, role TEXT, intro TEXT,
   st TEXT DEFAULT 'w',                  -- w 대기 | p 합격(확인 전) | r 불합격(확인 전) | a 참여 중 | rc 불합격 확인 | x 불참여·취소
   created_at TEXT, updated_at TEXT
 )`);
+// reports 표 = 신고 (ttype: post 모집글 · user 회원 · msg 채팅 / status: open 접수 · done 처리 완료 · rejected 반려)
 db.exec(`CREATE TABLE IF NOT EXISTS reports (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   ttype TEXT, tid TEXT,                 -- 신고 대상: post(모집글 id) | user(회원 id)
@@ -97,7 +117,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS reports (
   note TEXT, created_at TEXT, handled_at TEXT
 )`);
 addCol("reports", "snap", "TEXT");
-addCol("posts", "descr", "TEXT DEFAULT ''");           // [게시판] 팀 설명 (모집글 상세에 보여요)
+addCol("posts", "descr", "TEXT DEFAULT ''");           // [게시판] 팀 설명 (모집글 상세에 보임)
 addCol("apps", "share_prof", "INTEGER DEFAULT 1");     // [게시판] 지원할 때 '내 프로필도 함께 보내기'를 골랐는지 // 채팅 신고: 신고 당시 메시지 사본(JSON) — 나중에 메시지가 지워져도 관리자가 확인할 수 있게
 
 // ----- 팀채팅 (모집글 id = 팀 id) -----
@@ -145,7 +165,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS profiles (      -- [마이페이지] 개인 
   updated_at TEXT
 )`);
 
-// 이전 버전에서 신고로 '전체 채팅'이 정지된 회원은 신고가 일어난 팀에만 정지를 남기고 전체 정지는 풀어요
+// 이전 버전에서 신고로 '전체 채팅'이 정지된 회원은 신고가 일어난 팀에만 정지를 남기고 전체 정지는 풂
 for (const u of db.prepare("SELECT id FROM users WHERE chat_status='muted'").all()) {
   for (const r of db.prepare("SELECT snap FROM reports WHERE ttype='msg' AND status='open'").all()) {
     const s = JSON.parse(r.snap || "{}");
@@ -154,7 +174,7 @@ for (const u of db.prepare("SELECT id FROM users WHERE chat_status='muted'").all
   db.prepare("UPDATE users SET chat_status='ok', chat_reason=NULL WHERE id=?").run(u.id);
 }
 
-// 처음 실행할 때만 예시 모집글을 넣어요
+// 처음 실행할 때만 예시 모집글을 넣음
 if (!db.prepare("SELECT COUNT(*) n FROM posts").get().n) {
   const m = s => s.map(x => { const [, n, r] = x.match(/^(.+)\((.+)\)$/); return { uid: null, n, r }; });
   const seed = [
@@ -168,12 +188,13 @@ if (!db.prepare("SELECT COUNT(*) n FROM posts").get().n) {
   for (const [name, ct, lv, cond, max, need, mem] of seed) ins.run(ct, name, lv, cond, max, JSON.stringify(need), JSON.stringify(m(mem)), now());
 }
 
+// 자주 쓰는 찾기: findUser(아이디) 회원 · findPost(번호) 모집글 · findApp(번호) 지원서
 const findUser = id => db.prepare("SELECT * FROM users WHERE id=?").get(id);
 const findPost = id => db.prepare("SELECT * FROM posts WHERE id=?").get(id);
 const findApp = id => db.prepare("SELECT * FROM apps WHERE id=?").get(id);
 const pub = u => ({ id: u.id, name: u.name, email: u.email, role: u.role || "user" }); // 해시는 응답에 넣지 않기
 
-// 탈퇴 회원 개인정보 파기: 이름·이메일·비밀번호를 지우고 기록에는 '탈퇴한 회원'으로 남겨요
+// 탈퇴 회원 개인정보 파기: 이름·이메일·비밀번호를 지우고 기록에는 '탈퇴한 회원'으로 남김
 const GONE = "탈퇴한 회원";
 function purgeUser(id) {
   db.prepare("UPDATE users SET name=?, email='', hash='', status='purged', reason=NULL, until=NULL WHERE id=?").run(GONE, id);
@@ -199,7 +220,7 @@ function sweep() {
 sweep();
 setInterval(sweep, 60 * 60 * 1000); // 1시간마다
 
-// ===== 로그인 세션도 data.db에 저장해요 (서버를 껐다 켜도 로그인이 유지돼요) =====
+// ===== 로그인 세션도 data.db에 저장 (서버를 껐다 켜도 로그인이 유지됨) =====
 class SqliteStore extends session.Store {
   constructor() {
     super();
@@ -222,6 +243,8 @@ class SqliteStore extends session.Store {
 }
 const SESSION_DAYS = 7; // 마지막 이용 후 이 기간 동안 로그인 유지
 
+// ===== 웹 서버 만들기 =====
+// express.json() = 화면이 보낸 JSON을 req.body로 읽게 해 줌 / session = 로그인 상태를 쿠키로 기억
 const app = express();
 app.use(express.json());
 app.use(session({
@@ -229,11 +252,11 @@ app.use(session({
   secret: SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
-  rolling: true, // 이용할 때마다 유지 기간이 다시 늘어나요
+  rolling: true, // 이용할 때마다 유지 기간이 다시 늘어남
   cookie: { httpOnly: true, sameSite: "lax", maxAge: SESSION_DAYS * 864e5 },
 }));
-// 화면에 필요한 파일만 공개해요 (data.db, server.js 같은 파일이 인터넷에 노출되지 않도록)
-// no-cache: 브라우저가 오래된 js를 쓰지 않고 항상 최신 파일을 확인해요
+// 화면에 필요한 파일만 공개 (data.db, server.js 같은 파일이 인터넷에 노출되지 않도록)
+// no-cache: 브라우저가 오래된 js를 쓰지 않고 항상 최신 파일을 확인
 const noCache = { setHeaders: res => res.set("Cache-Control", "no-cache") };
 app.use("/css", express.static(__dirname + "/css", noCache));
 app.use("/js", express.static(__dirname + "/js", noCache));
@@ -241,34 +264,38 @@ app.get("/logo.png", (req, res) => res.sendFile(__dirname + "/logo.png"));
 app.get("/", (req, res) => res.set("Cache-Control", "no-cache").sendFile(__dirname + "/index.html"));
 
 // ===== 이 PC에서 직접 접속했는지 확인 =====
-// 터널(cloudflared)도 내 PC의 localhost로 요청을 넘겨주기 때문에 IP만으로는 구분이 안 돼요.
-// 그래서 ① 접속 IP가 내 PC이고 ② 주소창 주소(Host)가 localhost이며 ③ 프록시가 붙이는 헤더가 없을 때만 '로컬'로 봐요.
-// (터널로 들어온 요청은 Host가 xxx.trycloudflare.com이고 CF-Connecting-IP 헤더가 붙어요)
+// 터널(cloudflared)도 내 PC의 localhost로 요청을 넘겨주기 때문에 IP만으로는 구분이 안 됨.
+// 그래서 ① 접속 IP가 내 PC이고 ② 주소창 주소(Host)가 localhost이며 ③ 프록시가 붙이는 헤더가 없을 때만 '로컬'로 봄.
+// (터널로 들어온 요청은 Host가 xxx.trycloudflare.com이고 CF-Connecting-IP 헤더가 붙음)
 const LOOPBACK_IPS = ["127.0.0.1", "::1", "::ffff:127.0.0.1"], LOCAL_HOSTS = ["localhost", "127.0.0.1", "::1"];
 const isLocal = req => {
   const host = String(req.headers.host || "").replace(/:\d+$/, "").replace(/^\[|\]$/g, "").toLowerCase();
   return LOOPBACK_IPS.includes(req.socket.remoteAddress) && LOCAL_HOSTS.includes(host)
     && !req.headers["cf-connecting-ip"] && !req.headers["cf-ray"] && !req.headers["x-forwarded-for"];
 };
-// 관리자 계정은 로컬에서만 쓸 수 있어요 (밖에서는 로그인하지 않은 것으로 취급)
+// 관리자 계정은 로컬에서만 쓸 수 있음 (밖에서는 로그인하지 않은 것으로 취급)
 const adminBlocked = (req, u) => u && u.role === "admin" && !isLocal(req);
 
 // ===== 로그인 확인 미들웨어 =====
-// 정지·차단·휴면·탈퇴 상태가 되면 로그인해 있던 사람도 다음 요청부터 막혀요 (code:'inactive')
+// 정지·차단·휴면·탈퇴 상태가 되면 로그인해 있던 사람도 다음 요청부터 막힘 (code:'inactive')
 const viewer = req => { const u = req.session.uid && findUser(req.session.uid); return u && u.status === "active" && !adminBlocked(req, u) ? u : null; };
+// requireUser = 로그인 안 했으면 401로 막고, 했으면 req.user에 회원 정보를 넣어서 다음으로 넘김
 const requireUser = (req, res, next) => {
   const u = req.session.uid && findUser(req.session.uid);
   if (!u || adminBlocked(req, u)) return res.status(401).json({ error: "로그인이 필요해요." });
   if (u.status !== "active") return res.status(403).json({ error: "이용할 수 없는 계정 상태예요. 다시 로그인해 주세요.", code: "inactive" });
   req.user = u; next();
 };
+// requireAdmin = 로그인 + 관리자인지까지 확인
 const requireAdmin = (req, res, next) => requireUser(req, res, () => {
   if (req.user.role !== "admin") return res.status(403).json({ error: "관리자만 사용할 수 있어요." });
   next();
 });
+// fmt(시각) = 한국 시간 글자로 바꾸기
 const fmt = iso => iso ? new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) : "";
 
 // ===== 회원 =====
+// 회원가입: 아이디 중복 확인 → 비밀번호 암호화(bcrypt) → 저장 → 바로 로그인 상태로
 app.post("/api/signup", async (req, res) => {
   const { id, pw, name, email } = req.body;
   if (!id || !pw || !name || !email) return res.status(400).json({ error: "모든 항목을 입력해 주세요." });
@@ -280,14 +307,15 @@ app.post("/api/signup", async (req, res) => {
   res.json({ id, name, email, role: "user" });
 });
 
+// 로그인: 비밀번호 확인 → 정지·차단·탈퇴 상태 확인 (휴면이면 풀어 줌) → 세션에 아이디 저장
 app.post("/api/login", async (req, res) => {
   const { id, pw } = req.body;
   sweep();
   const u = findUser(id);
-  // 관리자 계정은 밖(터널 등)에서는 비밀번호를 확인하지도 않고 일반 오류로 거절해요
-  // → 밖에서는 관리자 계정이 있는지, 비밀번호가 맞는지 알아낼 수 없어요
+  // 관리자 계정은 밖(터널 등)에서는 비밀번호를 확인하지도 않고 일반 오류로 거절
+  // → 밖에서는 관리자 계정이 있는지, 비밀번호가 맞는지 알아낼 수 없음
   if (adminBlocked(req, u)) return res.status(401).json({ error: "ID 또는 비밀번호가 틀렸어요." });
-  // 비밀번호가 맞는 사람에게만 계정 상태를 알려 줘요
+  // 비밀번호가 맞는 사람에게만 계정 상태를 알려 줌
   if (!u || !u.hash || !pw || !(await bcrypt.compare(pw, u.hash)))
     return res.status(401).json({ error: "ID 또는 비밀번호가 틀렸어요." });
   if (u.status === "withdrawn")
@@ -305,15 +333,17 @@ app.post("/api/login", async (req, res) => {
   });
 });
 
+// 지금 로그인한 사람 정보 (새로고침해도 로그인이 유지되게 화면이 처음에 부름)
 app.get("/api/me", (req, res) => {
   const u = viewer(req);
   if (!u) return res.status(401).json({ error: "로그인이 필요해요." });
   res.json(pub(u));
 });
 
+// 로그아웃: 세션 지우기
 app.post("/api/logout", (req, res) => req.session.destroy(() => res.json({ ok: true })));
 
-// 본인 탈퇴: 바로 지우지 않고 탈퇴 상태로 바꿔요 (PURGE_DAYS 뒤 자동 파기)
+// 본인 탈퇴: 바로 지우지 않고 탈퇴 상태로 바꿈 (PURGE_DAYS 뒤 자동 파기)
 app.delete("/api/me", requireUser, async (req, res) => {
   const u = req.user;
   if (u.role === "admin") return res.status(403).json({ error: "관리자 계정은 탈퇴할 수 없어요." });
@@ -323,14 +353,16 @@ app.delete("/api/me", requireUser, async (req, res) => {
   withdraw(u.id, "본인 탈퇴");
   req.session.destroy(() => res.json({ ok: true }));
 });
+// withdraw(아이디, 사유) = 탈퇴 처리 (본인 탈퇴 · 관리자 강제 탈퇴가 같이 씀)
 function withdraw(id, reason) {
   db.prepare("UPDATE users SET status='withdrawn', reason=?, until=NULL, withdrawn_at=? WHERE id=?").run(reason, now(), id);
   db.prepare("UPDATE apps SET st='x', updated_at=? WHERE uid=? AND st IN ('w','p')").run(now(), id); // 진행 중인 지원은 취소
 }
 
 // ===== 모집글 =====
-// 탈퇴한 회원의 모집글은 게시판에서 숨겨요
+// 탈퇴한 회원의 모집글은 게시판에서 숨김
 const VISIBLE = `(p.owner IS NULL OR (SELECT status FROM users WHERE id=p.owner) NOT IN ('withdrawn','purged'))`;
+// postOut(모집글, 보는 사람) = DB의 모집글을 화면용 모양으로 바꿈 (mine = 내가 만든 글인지 등)
 function postOut(p, u) {
   const mem = JSON.parse(p.mem), mine = !!u && p.owner === u.id;
   return {
@@ -340,13 +372,14 @@ function postOut(p, u) {
     blinded: !!p.blinded, blindReason: mine || (u && u.role === "admin") ? p.blind_reason : undefined, mine,
   };
 }
-// 게시판 목록: 블라인드된 글은 작성자 본인에게만 보여요
+// 게시판 목록: 블라인드된 글은 작성자 본인에게만 보임
 app.get("/api/posts", (req, res) => {
   const u = viewer(req);
   const rows = db.prepare(`SELECT * FROM posts p WHERE ${VISIBLE} ORDER BY id DESC`).all()
     .filter(p => !p.blinded || (u && p.owner === u.id));
   res.json(rows.map(p => postOut(p, u)));
 });
+// readPostBody(보낸 내용) = 모집글 작성·수정 때 보낸 값 검사하고 정리하기
 function readPostBody(b) {
   const need = Array.isArray(b.need) ? b.need.map(s => String(s).trim()).filter(Boolean) : [];
   const v = { ctitle: String(b.ctitle || "").trim(), name: String(b.name || "").trim(), cond: String(b.cond || "").trim(),
@@ -356,6 +389,7 @@ function readPostBody(b) {
   if (!(v.max >= 2 && v.max <= 10)) return { error: "최대 인원은 2~10명으로 정해 주세요." };
   return { v };
 }
+// 모집글 작성 (작성자가 팀장이 됨)
 app.post("/api/posts", requireUser, (req, res) => {
   const { v, error } = readPostBody(req.body || {});
   if (error) return res.status(400).json({ error });
@@ -364,6 +398,7 @@ app.post("/api/posts", requireUser, (req, res) => {
       JSON.stringify([{ uid: req.user.id, n: req.user.name, r: "팀장" }]), v.desc, now());
   res.json(postOut(findPost(r.lastInsertRowid), req.user));
 });
+// 모집글 수정 (팀장만)
 app.put("/api/posts/:id", requireUser, (req, res) => {
   const p = findPost(+req.params.id);
   if (!p || p.owner !== req.user.id) return res.status(404).json({ error: "수정할 수 있는 모집글이 아니에요." });
@@ -374,16 +409,18 @@ app.put("/api/posts/:id", requireUser, (req, res) => {
     .run(v.ctitle, v.name, v.lv, v.cond, max, JSON.stringify(v.need), v.desc, p.id);
   res.json(postOut(findPost(p.id), req.user));
 });
+// 모집글 삭제 (팀장만). 지원서와 팀채팅 내용도 같이 지움
 app.delete("/api/posts/:id", requireUser, (req, res) => {
   const p = findPost(+req.params.id);
   if (!p || p.owner !== req.user.id) return res.status(404).json({ error: "삭제할 수 있는 모집글이 아니에요." });
   db.prepare("DELETE FROM apps WHERE pid=?").run(p.id);
-  deleteTeamData(p.id); // 팀채팅 내용과 첨부 파일도 함께 지워요
+  deleteTeamData(p.id); // 팀채팅 내용과 첨부 파일도 함께 지움
   db.prepare("DELETE FROM posts WHERE id=?").run(p.id);
   res.json({ ok: true });
 });
 
 // ===== 지원(매칭) =====
+// 지원하기: 마감·정원·중복 지원·내보내진 팀인지 확인하고 지원서(st=w)를 만듦
 app.post("/api/posts/:id/apply", requireUser, (req, res) => {
   const p = db.prepare(`SELECT * FROM posts p WHERE id=? AND ${VISIBLE}`).get(+req.params.id);
   if (!p || p.blinded) return res.status(404).json({ error: "지원할 수 없는 모집글이에요." });
@@ -403,7 +440,7 @@ app.post("/api/posts/:id/apply", requireUser, (req, res) => {
     .run(p.id, req.user.id, req.user.name, role, intro, req.body.share === false ? 0 : 1, now(), now());
   res.json({ ok: true });
 });
-// [게시판] 지원 취소: 팀장이 아직 결정하지 않은(대기 중) 내 지원만 취소할 수 있어요
+// [게시판] 지원 취소: 팀장이 아직 결정하지 않은(대기 중) 내 지원만 취소할 수 있음
 app.post("/api/apps/:id/cancel", requireUser, (req, res) => {
   const a = findApp(+req.params.id);
   if (!a || a.uid !== req.user.id || a.st !== "w") return res.status(404).json({ error: "취소할 수 있는 지원이 아니에요. (팀장이 이미 결정했을 수 있어요)" });
@@ -463,7 +500,7 @@ const textList = (v, len = 100, max = 30) =>
 // 내 프로필 불러오기
 app.get("/api/me/profile", requireUser, (req, res) => res.json(profOf(req.user.id)));
 
-// 내 프로필 저장 (보낸 내용으로 통째로 바꿔요)
+// 내 프로필 저장 (보낸 내용으로 통째로 바꿈)
 app.put("/api/me/profile", requireUser, (req, res) => {
   const b = req.body || {};
   const pf = (Array.isArray(b.pf) ? b.pf : [])
@@ -499,7 +536,7 @@ app.post("/api/reports", requireUser, (req, res) => {
 });
 
 // ===== 팀채팅 =====
-// 팀원(팀장 + 합격 후 참여 중인 사람)만 그 팀의 내용을 보고 쓸 수 있어요
+// 팀원(팀장 + 합격 후 참여 중인 사람)만 그 팀의 내용을 보고 쓸 수 있음
 const isMember = (p, uid) => p.owner === uid || !!db.prepare("SELECT 1 FROM apps WHERE pid=? AND uid=? AND st='a'").get(p.id, uid);
 // 팀 권한: 팀장(lead) / 수정 권한을 받은 팀원(editor) / 일반 팀원
 const isEditor = (pid, uid) => !!db.prepare("SELECT 1 FROM team_editors WHERE pid=? AND uid=?").get(pid, uid);
@@ -508,7 +545,7 @@ const requireMember = (req, res, next) => requireUser(req, res, () => {
   if (!p || !isMember(p, req.user.id)) return res.status(403).json({ error: "이 팀의 팀원만 이용할 수 있어요." });
   req.team = p;
   req.lead = p.owner === req.user.id;
-  req.editor = req.lead || isEditor(p.id, req.user.id); // 팀장은 항상 수정 권한이 있어요
+  req.editor = req.lead || isEditor(p.id, req.user.id); // 팀장은 항상 수정 권한이 있음
   next();
 });
 const deny = (res, msg) => res.status(403).json({ error: msg });
@@ -542,6 +579,7 @@ function deleteTeamData(pid) {
   db.prepare("DELETE FROM team_vt_pick WHERE vid IN (SELECT id FROM team_vt WHERE pid=?)").run(pid);
   for (const t of ["team_nt", "team_msgs", "team_lib", "team_vt", "team_ev", "team_av", "team_editors", "team_chat_block"]) db.prepare(`DELETE FROM ${t} WHERE pid=?`).run(pid);
 }
+// str(값, 최대 길이) = 글자로 바꾸고 앞뒤 공백 빼고 길이 자르기 / isDate = "2026-11-26" 형식인지 / isUrl = http(s)로 시작하는지
 const str = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
 const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d));
 const isUrl = u => /^https?:\/\//i.test(String(u));
@@ -568,12 +606,12 @@ app.get("/api/teams/:pid", requireMember, (req, res) => {
     .map(e => ({ id: e.id, d: e.d, t: e.title, todo: e.todo, done: e.done }));
   const av = db.prepare("SELECT a.d, a.h, a.uid, IFNULL(u.name, a.uid) n FROM team_av a LEFT JOIN users u ON u.id=a.uid WHERE a.pid=?").all(pid)
     .map(a => ({ d: a.d, h: a.h, n: a.n, me: a.uid === me ? 1 : 0 }));
-  // perm: 화면에서 버튼을 보여 줄지 정하는 데 써요 (실제 검사는 각 API가 다시 해요)
+  // perm: 화면에서 버튼을 보여 줄지 정하는 데 씀 (실제 검사는 각 API가 다시 함)
   const perm = { lead: req.lead, editor: req.editor, chat: chatState(pid, req.user) };
   res.json({ nt, msgs, lib, vt, ev, av, perm, members: req.lead ? membersOf(req.team) : undefined });
 });
 
-// 파일 올리기: 본문에 파일 내용을 그대로 보내고, 파일 이름은 ?name= 으로 보내요
+// 파일 올리기: 본문에 파일 내용을 그대로 보내고, 파일 이름은 ?name= 으로 보냄
 app.post("/api/teams/:pid/upload", requireMember, express.raw({ type: () => true, limit: MAX_UPLOAD_MB + "mb" }), (req, res) => {
   const name = str(req.query.name, 200), mime = FILE_TYPES[path.extname(name).toLowerCase()];
   if (!name || !mime) return res.status(400).json({ error: "pdf, jpg, png, mp4 파일만 올릴 수 있어요." });
@@ -583,7 +621,7 @@ app.post("/api/teams/:pid/upload", requireMember, express.raw({ type: () => true
   db.prepare("INSERT INTO files (id,pid,uid,name,mime,size,created_at) VALUES (?,?,?,?,?,?,?)").run(id, req.team.id, req.user.id, name, mime, req.body.length, now());
   res.json({ fid: id, fn: name, fk: fileKind(mime) });
 });
-// 업로드 크기 초과 등 오류를 JSON으로 알려 줘요
+// 업로드 크기 초과 등 오류를 JSON으로 알려 줌
 app.use("/api/teams/:pid/upload", (err, req, res, next) =>
   res.status(err.type === "entity.too.large" ? 413 : 400).json({ error: err.type === "entity.too.large" ? `파일은 ${MAX_UPLOAD_MB}MB까지 올릴 수 있어요.` : "파일을 올리지 못했어요." }));
 // 파일 열기/내려받기: 그 팀의 팀원만
@@ -606,6 +644,7 @@ app.post("/api/teams/:pid/nt", requireMember, (req, res) => {
     .run(req.team.id, req.user.id, req.user.name, t, str(b.b, 2000), u, f ? f.id : null, now());
   res.json({ ok: true });
 });
+// 공지 수정
 app.put("/api/teams/:pid/nt/:id", requireMember, (req, res) => {
   const n = db.prepare("SELECT * FROM team_nt WHERE id=? AND pid=?").get(+req.params.id, req.team.id);
   if (!n) return res.status(404).json({ error: "없는 공지예요." });
@@ -620,6 +659,7 @@ app.put("/api/teams/:pid/nt/:id", requireMember, (req, res) => {
 // 채팅
 const CHAT_BLOCK = { muted: "이 팀채팅에서 신고가 접수되어 관리자가 확인할 때까지 채팅을 할 수 없어요.",
   banned: "이 팀채팅에서 채팅 권한이 영구 박탈되어 채팅을 할 수 없어요.", global: "관리자가 채팅 권한을 박탈해 모든 팀채팅에서 채팅을 할 수 없어요." };
+// 채팅 보내기 (채팅이 정지된 사람은 막음)
 app.post("/api/teams/:pid/msgs", requireMember, (req, res) => {
   const cs = chatState(req.team.id, req.user);
   if (cs !== "ok") return res.status(403).json({ error: CHAT_BLOCK[cs] || CHAT_BLOCK.muted, code: "chat_" + cs });
@@ -628,6 +668,7 @@ app.post("/api/teams/:pid/msgs", requireMember, (req, res) => {
   db.prepare("INSERT INTO team_msgs (pid,uid,uname,text,created_at) VALUES (?,?,?,?,?)").run(req.team.id, req.user.id, req.user.name, t, now());
   res.json({ ok: true });
 });
+// 채팅 '확인' 체크 켜기/끄기
 app.post("/api/teams/:pid/msgs/:id/check", requireMember, (req, res) => {
   const m = db.prepare("SELECT id FROM team_msgs WHERE id=? AND pid=?").get(+req.params.id, req.team.id);
   if (!m) return res.status(404).json({ error: "없는 메시지예요." });
@@ -635,7 +676,7 @@ app.post("/api/teams/:pid/msgs/:id/check", requireMember, (req, res) => {
   if (!del.changes) db.prepare("INSERT INTO team_msg_ck (mid,uid) VALUES (?,?)").run(m.id, req.user.id);
   res.json({ ok: true });
 });
-// 채팅 신고: 사유를 적어 신고하면, 신고당한 사람은 관리자가 확인할 때까지 채팅을 못 해요
+// 채팅 신고: 사유를 적어 신고하면, 신고당한 사람은 관리자가 확인할 때까지 채팅을 못 함
 app.post("/api/teams/:pid/msgs/:id/report", requireMember, (req, res) => {
   const m = db.prepare("SELECT * FROM team_msgs WHERE id=? AND pid=?").get(+req.params.id, req.team.id);
   if (!m) return res.status(404).json({ error: "없는 메시지예요." });
@@ -648,7 +689,7 @@ app.post("/api/teams/:pid/msgs/:id/report", requireMember, (req, res) => {
   db.prepare("INSERT INTO reports (ttype,tid,reporter,reason,detail,snap,created_at) VALUES ('msg',?,?,?,?,?,?)")
     .run(String(m.id), req.user.id, "채팅 신고", detail, snap, now());
   const target = findUser(m.uid);
-  // 이 팀채팅에서만 채팅을 막아요 (관리자 계정, 이미 영구 박탈된 경우는 그대로)
+  // 이 팀채팅에서만 채팅을 막음 (관리자 계정, 이미 영구 박탈된 경우는 그대로)
   if (target && target.role !== "admin")
     db.prepare("INSERT OR IGNORE INTO team_chat_block (pid,uid,status,reason,created_at) VALUES (?,?,'muted',?,?)")
       .run(req.team.id, target.id, "채팅 신고 접수 (관리자 확인 대기)", now());
@@ -671,13 +712,14 @@ app.post("/api/teams/:pid/lib", requireMember, (req, res) => {
 
 // 투표
 const readOpts = o => [...new Set((Array.isArray(o) ? o : []).map(x => str(x, 100)).filter(Boolean))].slice(0, 20);
+// 투표 만들기
 app.post("/api/teams/:pid/vt", requireMember, (req, res) => {
   const q = str((req.body || {}).q, 200), o = readOpts((req.body || {}).o);
   if (!q || o.length < 2) return res.status(400).json({ error: "질문과 선택지를 2개 이상 입력해 주세요." });
   db.prepare("INSERT INTO team_vt (pid,uid,q,opts,created_at) VALUES (?,?,?,?,?)").run(req.team.id, req.user.id, q, JSON.stringify(o), now());
   res.json({ ok: true });
 });
-// 투표 수정: 그대로 둔 선택지는 표가 유지되고, 사라진 선택지의 표는 없어져요
+// 투표 수정: 그대로 둔 선택지는 표가 유지되고, 사라진 선택지의 표는 없어짐
 app.put("/api/teams/:pid/vt/:id", requireMember, (req, res) => {
   if (!req.editor) return deny(res, NEED_EDITOR);
   const v =db.prepare("SELECT * FROM team_vt WHERE id=? AND pid=?").get(+req.params.id, req.team.id);
@@ -704,6 +746,7 @@ app.post("/api/teams/:pid/vt/:id/pick", requireMember, (req, res) => {
 });
 
 // 일정 / 해야할 일
+// 일정 추가 (팀장 · 수정 권한 팀원만)
 app.post("/api/teams/:pid/ev", requireMember, (req, res) => {
   if (!req.editor) return deny(res, NEED_EDITOR);
   const b = req.body || {}, t = str(b.t, 100);
@@ -711,6 +754,7 @@ app.post("/api/teams/:pid/ev", requireMember, (req, res) => {
   db.prepare("INSERT INTO team_ev (pid,uid,d,title,todo,done,created_at) VALUES (?,?,?,?,?,0,?)").run(req.team.id, req.user.id, b.d, t, b.todo ? 1 : 0, now());
   res.json({ ok: true });
 });
+// 일정 수정
 app.put("/api/teams/:pid/ev/:id", requireMember, (req, res) => {
   if (!req.editor) return deny(res, NEED_EDITOR);
   const b = req.body || {}, t = str(b.t, 100);
@@ -719,12 +763,13 @@ app.put("/api/teams/:pid/ev/:id", requireMember, (req, res) => {
     .run(b.d, t, b.todo ? 1 : 0, b.todo ? 1 : 0, +req.params.id, req.team.id);
   res.status(r.changes ? 200 : 404).json(r.changes ? { ok: true } : { error: "없는 일정이에요." });
 });
+// 해야할 일 완료 체크 켜기/끄기 (팀원 누구나)
 app.post("/api/teams/:pid/ev/:id/done", requireMember, (req, res) => {
   const r = db.prepare("UPDATE team_ev SET done=1-done WHERE id=? AND pid=? AND todo=1").run(+req.params.id, req.team.id);
   res.status(r.changes ? 200 : 404).json(r.changes ? { ok: true } : { error: "없는 할 일이에요." });
 });
 
-// 시간 조율: 날짜 + 시간(0~23시)을 누를 때마다 내 '가능' 표시를 켜고 꺼요
+// 시간 조율: 날짜 + 시간(0~23시)을 누를 때마다 내 '가능' 표시를 켜고 끔
 app.post("/api/teams/:pid/avail", requireMember, (req, res) => {
   const { d } = req.body || {}, h = +(req.body || {}).h;
   if (!isDate(d) || !Number.isInteger(h) || h < 0 || h > 23) return res.status(400).json({ error: "날짜와 시간이 올바르지 않아요." });
@@ -751,6 +796,7 @@ app.delete("/api/teams/:pid/:kind/:id", requireMember, (req, res) => {
 });
 
 // ----- 팀장 전용: 수정 권한 주기/회수, 팀에서 내보내기 -----
+// teamMember = 팀장인지 확인하고, 대상 팀원을 찾음 (아래 두 API가 같이 씀)
 const teamMember = (req, res) => {
   if (!req.lead) { deny(res, "팀장만 할 수 있어요."); return null; }
   const uid = String(req.params.uid), mem = JSON.parse(req.team.mem), m = mem.find(x => x.uid === uid);
@@ -758,13 +804,14 @@ const teamMember = (req, res) => {
   if (uid === req.team.owner) { res.status(400).json({ error: "팀장 본인에게는 할 수 없어요." }); return null; }
   return { uid, mem, m };
 };
+// 수정 권한 주기/회수
 app.post("/api/teams/:pid/members/:uid/editor", requireMember, (req, res) => {
   const t = teamMember(req, res); if (!t) return;
   if ((req.body || {}).on) db.prepare("INSERT OR IGNORE INTO team_editors (pid,uid) VALUES (?,?)").run(req.team.id, t.uid);
   else db.prepare("DELETE FROM team_editors WHERE pid=? AND uid=?").run(req.team.id, t.uid);
   res.json({ ok: true });
 });
-// 내보내기: 팀원 목록에서 빼고, 팀채팅 접근을 막아요 (같은 팀에 다시 지원할 수 없어요). 쓴 글과 메시지는 남아요
+// 내보내기: 팀원 목록에서 빼고, 팀채팅 접근을 막음 (같은 팀에 다시 지원할 수 없음). 쓴 글과 메시지는 남음
 app.post("/api/teams/:pid/members/:uid/kick", requireMember, (req, res) => {
   const t = teamMember(req, res); if (!t) return;
   db.prepare("UPDATE posts SET mem=? WHERE id=?").run(JSON.stringify(t.mem.filter(x => x.uid !== t.uid)), req.team.id);
@@ -834,11 +881,13 @@ app.post("/api/admin/users/:id/action", requireAdmin, (req, res) => {
 });
 
 // ===== 관리자: 모집글 =====
+// appCounts(모집글 번호) = 그 글의 지원 상태별 개수 (대기 몇 명, 참여 몇 명 …)
 const appCounts = pid => {
   const c = { w: 0, p: 0, r: 0, a: 0, rc: 0, x: 0 };
   for (const r of db.prepare("SELECT st, COUNT(*) n FROM apps WHERE pid=? GROUP BY st").all(pid)) c[r.st] = r.n;
   return c;
 };
+// 모집글 목록 + 검색 (블라인드된 글, 탈퇴 회원 글도 다 보임)
 app.get("/api/admin/posts", requireAdmin, (req, res) => {
   const q = `%${String(req.query.q || "").trim()}%`;
   const rows = db.prepare(`SELECT p.*, (SELECT status FROM users WHERE id=p.owner) owner_status,
@@ -846,6 +895,7 @@ app.get("/api/admin/posts", requireAdmin, (req, res) => {
     FROM posts p WHERE p.name LIKE ? OR p.ctitle LIKE ? OR IFNULL(p.owner,'') LIKE ? OR IFNULL(p.owner_name,'') LIKE ? ORDER BY p.id DESC`).all(q, q, q, q);
   res.json(rows.map(p => ({ ...postOut(p, { role: "admin" }), ownerStatus: p.owner_status, openReports: p.open_reports, counts: appCounts(p.id), createdAt: p.created_at })));
 });
+// 블라인드 켜기/끄기 (켜면 작성자 말고는 안 보임)
 app.post("/api/admin/posts/:id/blind", requireAdmin, (req, res) => {
   const p = findPost(+req.params.id), { blind, reason } = req.body || {};
   if (!p) return res.status(404).json({ error: "없는 모집글이에요." });
@@ -854,6 +904,7 @@ app.post("/api/admin/posts/:id/blind", requireAdmin, (req, res) => {
   db.prepare("UPDATE posts SET blinded=?, blind_reason=? WHERE id=?").run(blind ? 1 : 0, blind ? why : null, p.id);
   res.json({ ok: true });
 });
+// 모집 상태 강제로 바꾸기 (open 모집 중 / closed 마감)
 app.post("/api/admin/posts/:id/status", requireAdmin, (req, res) => {
   const p = findPost(+req.params.id), st = (req.body || {}).status;
   if (!p) return res.status(404).json({ error: "없는 모집글이에요." });
@@ -884,7 +935,7 @@ app.get("/api/admin/matching", requireAdmin, (req, res) => {
 });
 
 // ===== 관리자: 신고 =====
-// 채팅 신고 대상: 신고 당시 메시지 사본 + 앞뒤 대화(각 5개)를 함께 보여 줘요
+// 채팅 신고 대상: 신고 당시 메시지 사본 + 앞뒤 대화(각 5개)를 함께 보여 줌
 function msgTarget(r) {
   const s = JSON.parse(r.snap || "{}"), u = s.uid && findUser(s.uid), id = +r.tid;
   const around = db.prepare(`SELECT * FROM (SELECT * FROM team_msgs WHERE pid=? AND id<? ORDER BY id DESC LIMIT 5)
@@ -895,7 +946,7 @@ function msgTarget(r) {
     context: around.map(m => ({ id: m.id, w: m.uname, t: m.text, at: m.created_at, hit: m.id === id })) };
 }
 // 채팅 신고 처리: 신고가 일어난 그 팀채팅에서만 채팅 권한을 돌려주거나(신고 반려) 영구 박탈(처리 완료)
-// 같은 팀에서 같은 회원에 대한 다른 접수 건도 함께 처리해요
+// 같은 팀에서 같은 회원에 대한 다른 접수 건도 함께 처리
 app.post("/api/admin/reports/:id/chat", requireAdmin, (req, res) => {
   const r = db.prepare("SELECT * FROM reports WHERE id=? AND ttype='msg'").get(+req.params.id), { action, note } = req.body || {};
   if (!r) return res.status(404).json({ error: "없는 채팅 신고예요." });
@@ -912,6 +963,7 @@ app.post("/api/admin/reports/:id/chat", requireAdmin, (req, res) => {
     .run(action === "ban" ? "done" : "rejected", x.id === r.id ? memo : memo + " (같은 팀·같은 회원에 대한 결정으로 함께 처리)", now(), x.id);
   res.json({ ok: true, handled: open.length });
 });
+// 신고 목록 (status로 걸러 보기)
 app.get("/api/admin/reports", requireAdmin, (req, res) => {
   const st = String(req.query.status || "");
   const rows = db.prepare(`SELECT * FROM reports ${st ? "WHERE status=?" : ""} ORDER BY CASE status WHEN 'open' THEN 0 ELSE 1 END, id DESC`).all(...(st ? [st] : []));
@@ -924,6 +976,7 @@ app.get("/api/admin/reports", requireAdmin, (req, res) => {
     return { ...r, target, reporterName: rep ? rep.name : r.reporter };
   }));
 });
+// 신고 상태 바꾸기 (접수 / 처리 완료 / 반려) + 처리 메모
 app.post("/api/admin/reports/:id", requireAdmin, (req, res) => {
   const r = db.prepare("SELECT * FROM reports WHERE id=?").get(+req.params.id), { status, note } = req.body || {};
   if (!r) return res.status(404).json({ error: "없는 신고예요." });

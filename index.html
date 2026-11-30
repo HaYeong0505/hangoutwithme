@@ -4,16 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>행아웃윗미 | 프로토타입</title>
+<!-- 글꼴(Noto Sans KR)과 우리 스타일 파일 -->
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<!-- 이 파일은 뼈대만 있음. 칸 안의 내용은 js가 채움 (main.js의 render) -->
+<!-- 맨 위 줄: 로그인 · 회원가입 또는 "OO님 · 로그아웃" (#auth) -->
 <div class="roof"><div class="in" id="auth"></div></div>
+<!-- 로고 + 메뉴 (#menu) -->
 <div class="gnbw"><div class="in gnb"><a class="logo" href="#home"><img src="./logo.png" alt="행아웃윗미"></a><nav class="menu" id="menu"></nav></div></div>
+<!-- ★ 본문: 주소(#board, #mypage 등)에 맞는 화면이 이 안에 그려짐 -->
 <main id="app"></main>
+<!-- 맨 아래 안내 문구 -->
 <footer><div class="in">행아웃윗미 · 학교 프로젝트 프로토타입 · 회원·모집글·지원·신고·팀채팅은 서버에 저장되고, 마이페이지의 프로필·후기는 아직 브라우저에만 있어 새로고침하면 초기화돼요.</div></footer>
+<!-- 팝업 창 (actions.js의 openM으로 열기) / 아래쪽 알림 (util.js의 toast) -->
 <div class="md" id="md"><div class="bx" id="bx"></div></div>
 <div class="toast" id="toast"></div>
+<!-- 스크립트는 순서가 중요! 도우미(util) → 데이터(data) → 화면들(page-*) → 버튼 동작(actions) → 시작(main)
+     새 page-*.js를 만들면 actions.js 위에 한 줄 추가 -->
 <script src="js/util.js"></script>
 <script src="js/data.js"></script>
 <script src="js/page-board.js"></script>

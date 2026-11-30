@@ -1,11 +1,18 @@
 // 마이페이지 화면: 프로필, 지원 현황, 캘린더 모으기, 완료된 프로젝트, 후기
 
+// myEv() = 마이페이지 캘린더에 찍을 일정 모으기
+//   참여 중인 팀의 일정(빨강) + 지원한 팀 공모전 마감일(참여 중 빨강 · 대기 주황 · 확인 요망 파랑) + 내가 만든 팀의 일정
 function myEv(){const ev=[];S.apps.forEach(a=>{const t=TM.find(x=>x.id===a.tid);if(!t)return;const c=ctOf(t);
 if(a.st==="a")room(t.id).ev.forEach(e=>ev.push({d:e.d,t:t.name+" · "+e.t,c:"var(--red)"}));
 if(c.d)ev.push({d:c.d,t:c.t+" 마감",c:a.st==="a"?"var(--red)":a.st==="w"?"#f08a00":"#2b6de0"})});
 TM.filter(t=>t.mine).forEach(t=>room(t.id).ev.forEach(e=>ev.push({d:e.d,t:t.name+" · "+e.t,c:"var(--red)"})));return ev}
+// pMy() = 마이페이지 화면 (#mypage)
+//   순서: [개인 프로필 | 지원 현황] → 캘린더 모으기 → 완료된 프로젝트 → 받은 후기
+//   P = 내 프로필(S.prof), tn(번호) = 팀 이름
 function pMy(){if(!S.user)return need("마이페이지");const u=S.user,P=S.prof,tn=id=>TM.find(x=>x.id===id).name;
+// grp(상태, 제목) = '내가 지원한 팀'의 묶음 하나 (a 현재 참여 중 · w 대기 · c 확인 요망)
 const grp=(st,lab)=>{const l=S.apps.filter(a=>a.st===st);return `<div class="sh">${lab} (${l.length})</div>`+(l.map(a=>`<div class="it"><div><b>${E(tn(a.tid))}</b><span class="m">${E(a.role)} 지원${a.st==="c"?" · 결과: "+(a.res==="합"?"합격":"불합격"):""}</span></div>${st==="w"?`<span class="m">팀장 결정 대기 중</span>`:st==="c"?`<span style="white-space:nowrap">${a.res==="합"?`<button class="btn sm o" data-a="skip" data-id="${a.tid}">불참여</button> `:""}<button class="btn sm r" data-a="confirm" data-id="${a.tid}">${a.res==="합"?"합격 확인 · 참여":"확인"}</button></span>`:`<a class="red" href="#team">팀채팅</a>`}</div>`).join("")||`<p class="empty" style="padding:6px 0">없음</p>`)};
+// avg = 받은 별점 평균, ev = 캘린더 일정, myT = 내가 만든 팀들
 const avg=S.rv.length?S.rv.reduce((a,r)=>a+r.s,0)/S.rv.length:0,ev=myEv(),myT=TM.filter(t=>t.mine);
 return `<div class="in"><h2 class="pt">마이페이지</h2><div class="two">
 <div class="box"><b style="font-size:18px">개인 프로필</b><p class="m" style="margin:2px 0 0">${E(u.name)} · ${E(u.id)} · ${E(u.email)}</p>
@@ -23,6 +30,7 @@ ${myT.length?"":`<p class="empty" style="padding:6px 0">만든 팀이 없어요.
 <div class="box" style="margin-top:20px"><b style="font-size:18px">완료된 프로젝트</b> <span class="m">함께한 팀원에게 후기를 남겨 보세요.</span>${S.done.map(p=>`<div style="border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin-top:14px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><span class="st c">완료</span><b>${E(p.name)}</b><span class="m" style="display:block">${E(p.comp)} · ${E(p.role)} 담당 · ${p.end.replace(/-/g,".")} 종료${p.res?" · "+E(p.res):""}</span></div></div>
 <div class="sh" style="margin-top:10px">팀원 (${p.mem.length})</div>${p.mem.map(m=>{const g=S.gv.find(x=>x.p===p.id&&x.n===m.n);return `<div class="it"><div><b>${E(m.n)} <span class="rl">${E(m.r)}</span></b>${g?`<span class="stars">${"★".repeat(g.s)}${"☆".repeat(5-g.s)}</span> <span class="m">${E(g.t)}</span>`:`<span class="m">아직 후기를 남기지 않았어요.</span>`}</div>${g?`<button class="btn sm o" data-a="rvDel" data-p="${p.id}" data-n="${E(m.n)}">후기 삭제</button>`:`<button class="btn sm r" data-a="rvW" data-p="${p.id}" data-n="${E(m.n)}">후기 쓰기</button>`}</div>`}).join("")}</div>`).join("")||`<p class="empty">완료된 프로젝트가 없어요.</p>`}</div>
 <div class="box" style="margin-top:20px"><b style="font-size:18px">받은 후기 / 별점</b> <span class="stars">${avg?"★ "+avg.toFixed(1):""}</span>${S.rv.map(r=>`<div class="it"><div><b>${E(r.w)} <span class="stars">${"★".repeat(r.s)}${"☆".repeat(5-r.s)}</span></b><span class="m">${E(r.t)}</span></div></div>`).join("")||`<p class="empty">받은 후기가 없어요.</p>`}</div></div>`}
+// rvM(완료 프로젝트 번호, 팀원 이름) = 후기 쓰기 창 (별점 + 내용). 지금은 브라우저에만 저장됨 (S.gv)
 function rvM(pid,n){const p=S.done.find(x=>x.id===pid);S.rate=5;openM(`<h3 style="margin:0 0 2px">${E(n)}님에게 후기 남기기</h3><p class="m" style="margin:0">${E(p.name)} · ${E(p.comp)}</p><label>별점</label><div class="rate">${[1,2,3,4,5].map(k=>`<button type="button" data-a="rate" data-v="${k}" class="on" aria-label="${k}점">★</button>`).join("")}</div><label for="rvt">후기</label><textarea id="rvt" rows="4" placeholder="함께 작업하면서 좋았던 점을 적어 주세요."></textarea><div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="rvOk" data-p="${pid}" data-n="${E(n)}">등록하기</button></div>`)}
 
 
