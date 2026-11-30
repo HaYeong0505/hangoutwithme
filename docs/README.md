@@ -7,23 +7,6 @@
 
 ---
 
-## 파일별 문서
-
-| 문서 | 대상 파일 | 담당 |
-|---|---|---|
-| [main.md](main.md) | `js/main.js` | 공통 |
-| [util-data.md](util-data.md) | `js/util.js`, `js/data.js` | 공통 |
-| [actions.md](actions.md) | `js/actions.js` | 공통 |
-| [page-board.md](page-board.md) | `js/page-board.js` (홈 · 게시판) | 팀원1 · 팀원4(홈) |
-| [page-contest.md](page-contest.md) | `js/page-contest.js` (주요공모전) | 팀원1 |
-| [page-team.md](page-team.md) | `js/page-team.js` (팀채팅) | 팀원2 |
-| [page-mypage.md](page-mypage.md) | `js/page-mypage.js` (마이페이지) | 팀원3 |
-| [page-admin.md](page-admin.md) | `js/page-admin.js` (관리자) | 공통 |
-| [server.md](server.md) | `server.js` (API · DB) | API 담당 |
-| [html-css.md](html-css.md) | `index.html`, `css/style.css` | 공통 |
-
----
-
 ## 전체 구조 한눈에
 
 ```
