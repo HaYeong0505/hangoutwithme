@@ -940,3 +940,90 @@ button.rl.rb:hover:not(:disabled) {
 .card h3 a:hover {
   color:var(--red);
 }
+
+/* ===== 홈(메인) 전용: page-home.js ===== */
+/* 빨간 배너 위 테두리 버튼 (회원가입) */
+.btn.ow {
+  background:none;
+  color:#fff;
+  border-color:#fff;
+}
+/* 슬라이드 ‹ › 버튼 (제목 줄 오른쪽) */
+.sl {
+  display:flex;
+  gap:4px;
+  margin-left:auto;
+}
+.sl + a {
+  margin-left:8px;
+}
+.sl button {
+  width:30px;
+  height:30px;
+  border:1px solid var(--line);
+  background:var(--bg);
+  color:var(--ink);
+  border-radius:50%;
+  font-size:18px;
+  line-height:1;
+}
+/* 옆으로 넘기는 카드 줄 */
+.track {
+  display:flex;
+  gap:16px;
+  overflow-x:auto;
+  scroll-snap-type:x mandatory;
+  padding-bottom:6px;
+}
+.track > * {
+  flex:0 0 280px;
+  scroll-snap-align:start;
+}
+/* 홈 공모전 카드 */
+.cc {
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  color:inherit;
+  text-decoration:none;
+}
+.cc .top {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+.cc h3 {
+  margin:0;
+  font-size:17px;
+}
+.cc .desc {
+  margin:0;
+  color:var(--mute);
+  font-size:14px;
+}
+/* D-day 딱지: hot = 7일 이내, closed = 마감 */
+.dday {
+  font-size:12px;
+  font-weight:700;
+  padding:2px 8px;
+  border-radius:10px;
+  background:var(--soft);
+}
+.dday.hot {
+  background:var(--red);
+  color:#fff;
+}
+.dday.closed {
+  color:var(--mute);
+}
+/* 홈 캘린더 색 설명 줄 */
+.lg {
+  display:flex;
+  gap:14px;
+  font-size:13px;
+  color:var(--mute);
+  margin-bottom:10px;
+}
+.lg i {
+  font-style:normal;
+}

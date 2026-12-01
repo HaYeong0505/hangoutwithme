@@ -67,6 +67,8 @@ if(a.startsWith("adm"))return admAct(a,b); // 관리자 버튼은 page-admin.js�
 switch(a){
 // ---- 회원: 로그인 · 회원가입 · 로그아웃 · 탈퇴 ----
 case"login":case"join":S.am=a==="join"?"up":"in";return authM();
+// 홈 슬라이드 ‹ › : data-k = 움직일 줄의 id, data-v = -1(왼쪽) / 1(오른쪽)
+case"sl":{const t=document.getElementById(d.k);if(t)t.scrollBy({left:+d.v*t.clientWidth*.8,behavior:"smooth"});return}
 case"am":S.am=d.v;return authM();
 // 로그인/회원가입: 서버(/api/login, /api/signup)에 확인을 요청하고, 성공하면 서버가 돌려준 사용자 정보로 로그인 상태를 만듦
 case"authOk":{const id=$("#aid").value.trim(),pw=$("#apw").value,up=S.am==="up";if(!id||!pw)return toast("ID와 비밀번호를 입력해 주세요.");
