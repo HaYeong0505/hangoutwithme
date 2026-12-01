@@ -27,6 +27,10 @@
 …
 <script src="js/page-home.js"></script>  <!--    홈: page-board.js보다 뒤 (예전 pHome 덮어씀) -->
 <script src="js/notice.js"></script>     <!--    📢 공지 · 🔔 알림 -->
+<script src="js/invite.js"></script>     <!--    🔗 고유 링크 · 📨 팀 초대 -->
+<script src="js/contest-manage.js"></script> <!-- 🏆 공모전 관리 · 등록 요청 -->
+<script src="js/dashboard.js"></script>  <!--    📊 마이페이지 대시보드 -->
+<script src="js/roles.js"></script>      <!--    🧩 모집 직무 · 인원 · 다 구함 -->
 <script src="js/actions.js"></script>    <!-- 4. 버튼 동작 -->
 <script src="js/main.js"></script>       <!-- 5. 시작 (render 실행) — 꼭 마지막 -->
 ```

@@ -18,7 +18,7 @@ const rs=["전체",...new Set(C.flatMap(c=>c.roles))];
 let l=C.filter(c=>S.cr==="전체"||c.roles.includes(S.cr));
 const sk={d:c=>(dn(c.d)<0?1e4:0)+dn(c.d),n:c=>-tOf(c.id).filter(open).length,p:c=>-new Date(c.p||c.d)}[S.cs];
 l=[...l].sort((a,b)=>sk(a)-sk(b));
-return `<div class="in"><h2 class="pt">주요공모전</h2><p class="m" style="margin:-6px 0 0">지금 팀원을 모으고 있는 공모전이에요. 내 직군으로 참여할 수 있는 공모전을 골라 보세요.</p>
+return `<div class="in"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><h2 class="pt">주요공모전</h2><p class="m" style="margin:-6px 0 0">지금 팀원을 모으고 있는 공모전이에요. 내 직군으로 참여할 수 있는 공모전을 골라 보세요.</p></div><button class="btn o" data-a="cmReq">🙋 찾는 공모전이 없나요? 등록 요청</button></div>
 <div class="tabs">${rs.map(r=>`<button class="${S.cr===r?"on":""}" data-a="cr" data-v="${E(r)}">${E(r)}</button>`).join("")}</div>
 <div class="row" style="justify-content:space-between;margin-top:14px"><span class="m">공모전 ${l.length}개</span><select id="csort" aria-label="정렬" style="max-width:180px;flex:none"><option value="d" ${S.cs==="d"?"selected":""}>마감 임박순</option><option value="n" ${S.cs==="n"?"selected":""}>모집 중인 팀 많은순</option><option value="p" ${S.cs==="p"?"selected":""}>최근 접수 시작순</option></select></div>
 <div class="grid" style="margin-top:8px">${l.map(cCard).join("")||`<p class="empty">이 직군으로 참여할 수 있는 공모전이 없어요.</p>`}</div></div>`}
@@ -34,7 +34,7 @@ return `<div class="in"><p class="bc"><a href="#contest">주요공모전</a> ›
 <div class="two" style="margin-top:20px">
 <section class="box"><h3 class="bh">공모전 내용</h3><p style="margin:0">${E(c.info)}</p><dl class="ib">${info.map(([k,v])=>`<dt>${k}</dt><dd>${E(v)}</dd>`).join("")}</dl></section>
 <section class="box"><h3 class="bh">참여 가능 직군</h3><p class="m" style="margin:0 0 4px">직군을 누르면 그 직군을 모집하는 팀만 아래에 보여요.</p>
-${c.roles.map(r=>{const rt=ts.filter(t=>t.need.includes(r)&&open(t));return `<button class="it rr${S.ctr===r?" on":""}" data-a="ctr" data-v="${E(r)}"><span><span class="rl">${E(r)}</span></span><span class="m">${rt.length?`모집 중인 팀 <strong class="red">${rt.length}</strong>개`:"모집 중인 팀 없음"}</span></button>`}).join("")}</section></div>
+${c.roles.map(r=>{const rt=ts.filter(t=>openRoles(t).includes(r)&&open(t)); /* [모집 직무] 다 구한 직무는 빼고 셈 */return `<button class="it rr${S.ctr===r?" on":""}" data-a="ctr" data-v="${E(r)}"><span><span class="rl">${E(r)}</span></span><span class="m">${rt.length?`모집 중인 팀 <strong class="red">${rt.length}</strong>개`:"모집 중인 팀 없음"}</span></button>`}).join("")}</section></div>
 <section class="sec" style="margin-top:34px"><div class="tit"><i>팀</i><span>이 공모전에 해당하는 팀 (${ts.length})</span>${closed?"":`<a href="#" data-a="mkTeam" data-id="${c.id}">+ 팀 만들기</a>`}</div>
 <div class="tabs" style="margin-top:0">${["전체",...c.roles].map(r=>`<button class="${S.ctr===r?"on":""}" data-a="ctr" data-v="${E(r)}">${E(r)}${r==="전체"?"":" 모집"}</button>`).join("")}</div>
 <div class="grid" style="margin-top:18px">${fl.map(teamCard).join("")||`<div class="box" style="grid-column:1/-1;text-align:center"><p class="empty">${S.ctr==="전체"?"아직 이 공모전의 팀 모집 공고가 없어요.":E(S.ctr)+" 직군을 모집하는 팀이 없어요."}</p>${closed?"":`<button class="btn r" data-a="mkTeam" data-id="${c.id}">직접 팀 만들기</button>`}</div>`}</div></section>

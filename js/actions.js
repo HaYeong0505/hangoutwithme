@@ -7,7 +7,7 @@ function authM(){const up=S.am==="up";openM(`<div class="tabs" style="margin:0 0
 <div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="authOk">${up?"가입하기":"로그인"}</button></div>`)}
 // [게시판 파트] 지원 모달: 희망 직무 + 자기소개서 (r = 상세 화면에서 누른 직무를 미리 선택)
 function applyM(id,r){const t=TM.find(x=>x.id===id),c=ctOf(t);openM(`<p class="m" style="margin:0">${E(c.t)}</p><h3 style="margin:0 0 2px">${E(t.name)} 지원하기</h3><p class="m" style="margin:0"><span class="lv l${t.lv}">${LV[t.lv]}</span> ${E(t.cond)}</p>
-<label for="ar">희망 직무</label><select id="ar">${t.need.map(x=>`<option ${x===r?"selected":""}>${E(x)}</option>`).join("")}</select>
+<label for="ar">희망 직무</label><select id="ar">${openRoles(t).map(x=>`<option ${x===r?"selected":""}>${E(x)}</option>`).join("")}</select>
 <label for="ai">자기소개서</label><textarea id="ai" rows="7" maxlength="500" placeholder="관련 경험, 맡고 싶은 역할, 참여 가능한 시간 등을 적어 주세요. (10자 이상)"></textarea><p class="m cnt"><span id="aic">0</span> / 500자</p>
 <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-top:4px"><input type="checkbox" id="apf" checked style="margin:0;width:auto">내 프로필(소속 · 경력·자격증 · 수상내역 · 포폴)도 함께 보내기</label>
 <div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="applyOk" data-id="${id}">지원하기</button></div>`,"560px");$("#ai").focus()}
@@ -20,8 +20,10 @@ if(j.code==="inactive"&&S.user){S.user=null;location.hash="home";render()} // �
 if(!r.ok){const err=new Error(j.error||"요청에 실패했어요. 서버가 켜져 있는지 확인해 주세요.");err.status=r.status;throw err}return j});
 
 // 서버에서 모집글·내 지원·받은 신청서를 다시 불러옴 (로그인/로그아웃이나 데이터가 바뀐 뒤 호출)
-function loadAll(){mpLoadProf();mpLoadRv();loadAnn();loadNoti(); // [마이페이지] 내 프로필 · 완료된 프로젝트 · 후기 + [공지·알림] 공지 · 내 알림도 같이 불러오기
-return Promise.all([api("/api/posts"),S.user?api("/api/my/apps"):[],S.user?api("/api/my/recv"):[]])
+// clearUserCache() = 로그인·로그아웃할 때 앞 사람의 데이터(팀채팅 방 · 받은 초대 · 대시보드 · 링크 화면)를 브라우저에서 지움
+function clearUserCache(){for(const k in R)delete R[k];for(const k in IVT)delete IVT[k];for(const k in UPG)delete UPG[k];INV=[];DASH=null}
+function loadAll(){mpLoadProf();mpLoadRv();loadAnn();loadNoti();loadInv();loadDash(); // [마이페이지] 내 프로필 · 완료된 프로젝트 · 후기 + [공지·알림] 공지 · 내 알림 + [초대] 받은 초대 + [대시보드]
+return Promise.all([api("/api/posts"),S.user?api("/api/my/apps"):[],S.user?api("/api/my/recv"):[],loadC()]) // loadC = [공모전 관리] 공모전 목록(C)을 서버에서 받기 (cid 연결 전에)
 .then(([ps,ap,rv])=>{TM.splice(0,TM.length,...ps);TM.forEach(t=>{t.cid=cidOf(t)}); // [게시판·주요공모전] 공모전 번호(cid) 연결
 // 서버 상태 p(합격)·r(불합격)는 화면에서 '결과 확인 요망(c)'으로 보임
 S.apps=ap.filter(a=>TM.some(t=>t.id===a.tid)).map(a=>a.st==="p"||a.st==="r"?{...a,st:"c",res:a.st==="p"?"합":"불"}:a);
@@ -65,6 +67,10 @@ function reportM(tt,id,label){openM(`<h3 style="margin:0 0 2px">${tt==="post"?"�
 function act(a,b){const d=b.dataset,r=S.user?room(S.tid):null;
 if(a.startsWith("adm"))return admAct(a,b); // 관리자 버튼은 page-admin.js에서 처리
 if(a.startsWith("nx"))return nxAct(a,b); // [공지·알림] 📢 🔔 · 공지 관리 버튼은 notice.js에서 처리
+if(a.startsWith("iv"))return ivAct(a,b); // [초대] 고유 링크 · 팀 초대 · 수락/거절은 invite.js에서 처리
+if(a.startsWith("cm"))return cmAct(a,b); // [공모전 관리] 관리자 공모전 등록 · 회원 등록 요청은 contest-manage.js에서 처리
+if(a.startsWith("ds"))return dsAct(a,b); // [대시보드] 마이페이지 대시보드는 dashboard.js에서 처리
+if(a.startsWith("rs"))return rsAct(a,b); // [모집 직무] 모집글 작성 화면의 직무 추가는 roles.js에서 처리
 switch(a){
 // ---- 회원: 로그인 · 회원가입 · 로그아웃 · 탈퇴 ----
 case"login":case"join":S.am=a==="join"?"up":"in";return authM();
@@ -75,10 +81,10 @@ case"am":S.am=d.v;return authM();
 case"authOk":{const id=$("#aid").value.trim(),pw=$("#apw").value,up=S.am==="up";if(!id||!pw)return toast("ID와 비밀번호를 입력해 주세요.");
 const body={id,pw};if(up){body.name=$("#an").value.trim();body.email=$("#ae").value.trim();if(!body.name||!body.email)return toast("이메일과 이름을 입력해 주세요.")}
 b.disabled=true;
-api(up?"/api/signup":"/api/login","POST",body).then(u=>{S.user=u;closeM();toast(up?"가입이 완료됐어요.":u.wasDormant?"휴면 상태가 해제됐어요. 다시 오신 걸 환영해요!":"로그인했어요.");loadAll()}).catch(e=>{b.disabled=false;toast(e.message)});
+api(up?"/api/signup":"/api/login","POST",body).then(u=>{S.user=u;clearUserCache();closeM();toast(up?"가입이 완료됐어요.":u.wasDormant?"휴면 상태가 해제됐어요. 다시 오신 걸 환영해요!":"로그인했어요.");loadAll()}).catch(e=>{b.disabled=false;toast(e.message)});
 return}
 // 로그아웃: 서버 세션도 함께 지움
-case"logout":api("/api/logout","POST").catch(()=>{}).then(loadAll);S.user=null;S.apps=[];S.recv=[];location.hash="home";toast("로그아웃했어요.");break;
+case"logout":api("/api/logout","POST").catch(()=>{}).then(loadAll);S.user=null;S.apps=[];S.recv=[];clearUserCache();location.hash="home";toast("로그아웃했어요.");break;
 // 회원탈퇴: 비밀번호를 다시 확인한 뒤 서버(DELETE /api/me)에서 계정을 삭제
 case"quit":return openM(`<h3 style="margin:0 0 6px">회원탈퇴</h3><p class="m">탈퇴하면 바로 로그인할 수 없고, 진행 중인 지원은 취소돼요. 30일이 지나면 이름·이메일 등 개인정보가 파기되며, 그 전에는 관리자에게 복구를 요청할 수 있어요. 확인을 위해 비밀번호를 입력해 주세요.</p><label for="qpw">비밀번호</label><input id="qpw" type="password"><div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="quitOk">탈퇴하기</button></div>`);
 case"quitOk":{const pw=$("#qpw").value;if(!pw)return toast("비밀번호를 입력해 주세요.");b.disabled=true;
@@ -101,8 +107,8 @@ case"ctr":S.ctr=d.v;break;
 case"mkTeam":{const c=C.find(x=>x.id===+d.id);S.edit=0;S.pre=c.t;if(!S.user)toast("로그인 후 모집글을 작성할 수 있어요.");location.hash="recruit";return}
 // ---- [게시판] 모집글 등록·수정(recruitOk) · 수정 화면 열기(edit) · 삭제(del → delOk) ----
 case"recruitOk":{const ctitle=$("#rcid").value.trim();if(!ctitle)return toast("대상 공모전을 입력해 주세요.");
-const body={ctitle,name:$("#rname").value.trim(),lv:+$("#rlv").value,max:Math.max(2,+$("#rmax").value||4),cond:$("#rcond").value.trim(),desc:$("#rdesc").value.trim(),need:$("#rneed").value.split(",").map(x=>x.trim()).filter(Boolean)};
-if(!body.name||!body.cond||!body.need.length)return toast("팀명, 모집 조건, 모집 직무를 모두 입력해 주세요.");
+const body={ctitle,name:$("#rname").value.trim(),lv:+$("#rlv").value,max:Math.max(2,+$("#rmax").value||4),cond:$("#rcond").value.trim(),desc:$("#rdesc").value.trim(),slots:rsSlots()}; // [모집 직무] 직무별 인원 · 다 구함 (최대 인원은 따로)
+if(!body.name||!body.cond||!body.slots.length)return toast("팀명, 모집 조건을 입력하고 모집 직무를 한 개 이상 체크해 주세요.");
 // 등록·수정 후에는 그 모집글 상세로 이동
 const ed=S.edit;return send(b,ed?`/api/posts/${ed}`:"/api/posts",ed?"PUT":"POST",body,ed?"모집글을 수정했어요.":"모집글이 등록됐어요.",j=>{S.edit=0;S.pre="";location.hash="post/"+j.id})}
 // [게시판] 팀장: 모집 마감 / 다시 열기 (d.v = "closed" | "open")
@@ -133,7 +139,7 @@ return api(`/api/teams/${S.tid}/msgs`,"POST",{t:v}).then(()=>loadRoom(S.tid)).th
 case"ck":return tsend(null,`/msgs/${r.msgs[+d.i].id}/check`,"POST");
 // 채팅 신고 (말풍선 우클릭 메뉴 → 사유 입력 창)
 case"msgReport":{hideCtx();const m=r.msgs.find(x=>x.id===+d.mid);if(!m)return;
-return openM(`<h3 style="margin:0 0 6px">채팅 신고</h3><div style="background:var(--soft);border-radius:6px;padding:10px 12px"><span class="m">${E(m.w)} · ${E(m.h)}</span><p style="margin:2px 0 0;white-space:pre-wrap">${E(m.t)}</p></div><label for="mrd">신고 사유</label><textarea id="mrd" rows="3" maxlength="500" placeholder="어떤 점이 문제인지 적어 주세요."></textarea><p class="m" style="margin:6px 0 0">신고하면 관리자가 확인할 때까지 이 사람은 이 팀채팅에서 채팅을 할 수 없어요. (다른 팀채팅은 영향 없음)</p><div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="msgReportOk" data-mid="${m.id}">신고하기</button></div>`)}
+return openM(`<h3 style="margin:0 0 6px">채팅 신고</h3><div style="background:var(--soft);border-radius:6px;padding:10px 12px"><span class="m">${E(m.w)} · ${E(m.h)}</span><p style="margin:2px 0 0;white-space:pre-wrap">${E(m.t)}</p></div><label for="mrd">신고 사유</label><textarea id="mrd" rows="3" maxlength="500" placeholder="어떤 점이 문제인지 적어 주세요."></textarea><p class="m" style="margin:6px 0 0">신고는 관리자에게 전달돼요. 관리자가 대화 내용을 확인해서 정지할 만한 경우에만 이 팀채팅에서 채팅을 정지해요. (신고한 사실은 상대에게 알리지 않아요)</p><div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="msgReportOk" data-mid="${m.id}">신고하기</button></div>`)}
 case"msgReportOk":{const detail=$("#mrd").value.trim();if(!detail)return toast("신고 사유를 적어 주세요.");
 return tsend(b,`/msgs/${+d.mid}/report`,"POST",{detail},"신고가 접수됐어요. 관리자가 확인할게요.")}
 // 팀장: 수정 권한 주기/회수, 팀에서 내보내기

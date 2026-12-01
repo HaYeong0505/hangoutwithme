@@ -14,16 +14,16 @@ const UAN={suspend:"일시 정지",ban:"영구 차단",dormant:"휴면 처리",w
 const AST={w:"대기",p:"합격 (확인 전)",r:"불합격 (확인 전)",a:"참여 중",rc:"불합격 확인",x:"불참여·취소",k:"팀에서 내보냄"};
 // 채팅 권한: 회원 관리의 '전체 채팅'은 모든 팀에 적용, 채팅 신고 결정은 신고가 일어난 팀에만 적용
 const CST={banned:["전체 채팅 박탈","var(--l3)"]}; // 회원 관리 탭 (전체)
-const TCST={muted:["이 팀 채팅 정지 (확인 대기)","var(--l2)"],banned:["이 팀 채팅 영구 박탈","var(--l3)"],global:["전체 채팅 박탈","var(--l3)"],ok:["이 팀 채팅 정상","var(--l1)"]}; // 신고 카드 (그 팀 기준)
+const TCST={suspended:["이 팀 채팅 기간 정지","var(--l2)"],banned:["이 팀 채팅 영구 박탈","var(--l3)"],global:["전체 채팅 박탈","var(--l3)"],ok:["이 팀 채팅 정상","var(--l1)"]}; // 신고 카드 (그 팀 기준)
 const chatActs=u=>u.status==="purged"?[]:u.chat_status==="banned"?["chatRestore"]:["chatBan"];
 // RST = 신고 처리 상태 → [이름, 색] / ATABS = 관리자 탭 목록
 const RST={open:["접수","var(--l2)"],done:["처리 완료","var(--l1)"],rejected:["반려","#7a7a85"]};
-const ATABS=[["users","회원 관리"],["posts","모집글 관리"],["match","매칭 현황"],["reports","신고 관리"],["notices","공지 관리"]]; // 공지 관리 = notice.js의 aNotices
+const ATABS=[["users","회원 관리"],["posts","모집글 관리"],["contests","공모전 관리"],["match","매칭 현황"],["reports","신고 관리"],["notices","공지 관리"]]; // 공지 관리 = notice.js의 aNotices · 공모전 관리 = contest-manage.js의 aContests
 
 // 탭별 데이터 불러오기 (S.adm[탭]: undefined=아직 안 불러옴)
 const ADQ={users:()=>`/api/admin/users?q=${encodeURIComponent(S.aq||"")}&status=${encodeURIComponent(S.as||"")}`,
 posts:()=>`/api/admin/posts?q=${encodeURIComponent(S.apq||"")}`,match:()=>"/api/admin/matching",
-reports:()=>`/api/admin/reports?status=${encodeURIComponent(S.rs||"")}`,notices:()=>"/api/notices"};
+reports:()=>`/api/admin/reports?status=${encodeURIComponent(S.rs||"")}`,notices:()=>"/api/notices",contests:()=>"/api/admin/contest-reqs"}; // contests 탭: 등록 요청을 받고, 공모전 목록은 C를 씀
 function loadAdm(k){S.admBusy=S.admBusy||{};S.admBusy[k]=1;
 api(ADQ[k]()).then(v=>{(S.adm=S.adm||{})[k]=v}).catch(e=>{(S.adm=S.adm||{})[k]={err:e.message}})
 .then(()=>{S.admBusy[k]=0;if(location.hash==="#admin")render()})}
@@ -34,7 +34,7 @@ function pAdmin(){if(!S.user)return need("관리자");
 if(!isAdmin())return `<div class="in"><h2 class="pt">관리자</h2><div class="box"><p>관리자만 이용할 수 있어요.</p></div></div>`;
 S.adm=S.adm||{};const k=S.at||"users",v=S.adm[k];
 if(v===undefined&&!(S.admBusy||{})[k])loadAdm(k);
-const body=v===undefined?`<p class="empty">불러오는 중…</p>`:v.err?`<p class="empty">${E(v.err)}</p>`:{users:aUsers,posts:aPosts,match:aMatch,reports:aReports,notices:aNotices}[k](v);
+const body=v===undefined?`<p class="empty">불러오는 중…</p>`:v.err?`<p class="empty">${E(v.err)}</p>`:{users:aUsers,posts:aPosts,match:aMatch,reports:aReports,notices:aNotices,contests:aContests}[k](v);
 return `<div class="in"><h2 class="pt">관리자</h2><div class="tabs">${ATABS.map(([x,n])=>`<button class="${k===x?"on":""}" data-a="admTab" data-v="${x}">${n}</button>`).join("")}</div><div class="box tp">${body}</div></div>`}
 
 // ---- 회원 관리: 검색 + 상태 제어 ----
@@ -86,9 +86,11 @@ return `<div class="it" style="display:block"><div style="display:flex;justify-c
 <div style="border:1px solid var(--line);border-radius:6px;padding:6px;max-height:240px;overflow:auto">${ctxMsgs.map(m=>`<div style="padding:4px 8px;border-radius:4px;${m.hit?"background:rgba(231,27,27,.13);font-weight:700":""}"><span class="m">${E(m.w)} · ${fd(m.at)}</span><br>${E(m.t)}</div>`).join("")}</div>
 ${r.note?`<span class="m" style="display:block;margin-top:4px">처리 메모: ${E(r.note)} · ${fd(r.handled_at)}</span>`:""}
 <div class="row" style="justify-content:flex-end;margin-top:6px">${!t.gone&&t.owner?`<button class="btn sm o" data-a="admUser" data-id="${E(t.owner)}" data-k="suspend">계정 일시 정지</button>`:""}
-${r.status==="open"&&!t.gone?`<button class="btn sm o" data-a="admChat" data-id="${r.id}" data-v="restore">이 팀 채팅 권한 돌려주기</button><button class="btn sm r" data-a="admChat" data-id="${r.id}" data-v="ban">이 팀 채팅 영구 박탈</button>`:r.status==="open"?"":`<button class="btn sm o" data-a="admRep" data-id="${r.id}" data-v="open">다시 접수로</button>`}</div></div>`}
+${r.status==="open"&&!t.gone?`<button class="btn sm o" data-a="admChat" data-id="${r.id}" data-v="restore">문제 없음 (반려)</button><button class="btn sm r" data-a="admChat" data-id="${r.id}" data-v="suspend">이 팀 채팅 정지</button>`:r.status==="open"?"":`<button class="btn sm o" data-a="admRep" data-id="${r.id}" data-v="open">다시 접수로</button>`}</div></div>`}
 // chatM = 채팅 신고 처리 확인 창 / repM = 신고 상태 바꾸기 창 (처리 메모)
-const chatM=(id,v)=>openM(`<h3 style="margin:0 0 6px">${v==="ban"?"이 팀 채팅 영구 박탈":"이 팀 채팅 권한 돌려주기"}</h3><p class="m">${v==="ban"?"이 회원은 신고가 일어난 이 팀채팅에서만 메시지를 보낼 수 없게 돼요. 다른 팀채팅은 그대로예요. 신고는 '처리 완료'가 돼요.":"이 회원이 이 팀채팅에서 다시 채팅할 수 있게 되고, 신고는 '반려'가 돼요."} 같은 팀에서 같은 회원에 대한 다른 채팅 신고도 함께 처리돼요.</p><label for="xr">처리 메모 (선택)</label><input id="xr" placeholder="${v==="ban"?"예: 욕설 반복":"예: 문제 없는 대화"}"><div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="admChatOk" data-id="${id}" data-v="${v}">확인</button></div>`);
+// [채팅 신고] 정지: 기간(1·3·7·30일) 또는 영구를 고름 (xdays 값 "ban" = 영구). 반려: 아무 제한 없이 신고만 닫음
+const chatM=(id,v)=>openM(v==="restore"?`<h3 style="margin:0 0 6px">문제 없음 (신고 반려)</h3><p class="m">정지하지 않고 신고를 닫아요. 신고당한 회원에게는 알림이 가지 않아요. 같은 팀에서 같은 회원에 대한 다른 채팅 신고도 함께 반려돼요.</p><label for="xr">처리 메모 (선택)</label><input id="xr" placeholder="예: 문제 없는 대화"><div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="admChatOk" data-id="${id}" data-v="restore">반려하기</button></div>`
+:`<h3 style="margin:0 0 6px">이 팀 채팅 정지</h3><p class="m">신고가 일어난 이 팀채팅에서만 메시지를 보낼 수 없게 돼요. 다른 팀채팅은 그대로예요. 기간 정지는 기간이 끝나면 자동으로 풀려요. 신고는 '처리 완료'가 되고, 같은 팀에서 같은 회원에 대한 다른 채팅 신고도 함께 처리돼요.</p><label for="xdays">정지 기간</label><select id="xdays">${[1,3,7,30].map(n=>`<option value="${n}" ${n===3?"selected":""}>${n}일</option>`).join("")}<option value="ban">영구 박탈</option></select><label for="xr">사유 (정지된 회원에게 보여요)</label><input id="xr" placeholder="예: 욕설 반복"><div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="admChatOk" data-id="${id}" data-v="suspend">정지하기</button></div>`);
 const repM=(id,st)=>openM(`<h3 style="margin:0 0 6px">신고 ${st==="done"?"처리 완료":st==="rejected"?"반려":"다시 접수"}</h3><label for="xr">처리 메모 (선택)</label><input id="xr" placeholder="${st==="rejected"?"예: 운영 정책 위반 아님":"예: 모집글 블라인드 및 작성자 3일 정지"}"><div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="admRepOk" data-id="${id}" data-v="${st}">확인</button></div>`);
 
 // ---- 관리자 버튼 동작 (actions.js의 act에서 'adm'으로 시작하는 버튼을 여기로 넘김) ----
@@ -109,5 +111,6 @@ case"admPStat":return go(`/api/admin/posts/${+d.id}/status`,{status:d.v},d.v==="
 case"admRep":return repM(d.id,d.v);
 case"admRepOk":return go(`/api/admin/reports/${+d.id}`,{status:d.v,note:$("#xr").value.trim()},"신고 상태를 바꿨어요.");
 case"admChat":return chatM(d.id,d.v);
-case"admChatOk":return go(`/api/admin/reports/${+d.id}/chat`,{action:d.v,note:$("#xr").value.trim()},d.v==="ban"?"이 팀에서 채팅 권한을 영구 박탈했어요.":"이 팀 채팅 권한을 돌려줬어요.");
+case"admChatOk":{const x=$("#xdays"),ban=x&&x.value==="ban",action=d.v==="restore"?"restore":ban?"ban":"suspend";
+return go(`/api/admin/reports/${+d.id}/chat`,{action,days:x&&!ban?+x.value:undefined,note:$("#xr").value.trim()},action==="restore"?"신고를 반려했어요.":ban?"이 팀에서 채팅 권한을 영구 박탈했어요.":`이 팀에서 ${x.value}일 동안 채팅을 정지했어요.`)}
 }render()}

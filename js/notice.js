@@ -23,7 +23,7 @@ if(bar)bar.innerHTML=home&&x?`<div class="in"><button class="ntb" data-a="nxNt" 
 // annBox(펼칠 공지 번호) = 공지 목록 창 (누르면 내용이 펼쳐짐. 번호가 없으면 맨 위 공지가 펼쳐져 있음)
 const annBox=id=>`<h3 style="margin:0 0 10px">📢 공지사항</h3>${ANN.length?`<div class="annl">${ANN.map((n,i)=>`<details ${(id?n.id===id:i===0)?"open":""}><summary>${n.pin?`<span class="pin">고정</span>`:""}<b>${E(n.title)}</b><span class="m">${ymd(new Date(n.at))}</span></summary><p>${E(n.body)}</p></details>`).join("")}</div>`:`<p class="empty">등록된 공지가 없어요.</p>`}<div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">닫기</button></div>`;
 // notiBox() = 알림 목록 창. 안 읽은 알림은 진하게 + 빨간 점. 누르면 그 화면으로 이동
-const notiBox=()=>`<div id="nfh" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 10px"><h3 style="margin:0">🔔 알림</h3>${NOTI.unread?`<button class="btn sm o" data-a="nxAll">모두 읽음</button>`:""}</div>${NOTI.list.length?`<div class="nfl">${NOTI.list.map(x=>`<button class="nfi${x.r?"":" new"}" data-a="nxGo" data-id="${x.id}" data-l="${E(x.l||"")}"><span>${E(x.t)}</span><span class="m">${ago(x.at)}</span></button>`).join("")}</div>`:`<p class="empty">아직 알림이 없어요.</p>`}<div class="row" style="justify-content:space-between;align-items:center"><span class="m" style="font-size:12px">최근 50개까지 보여요.</span><button class="btn o" data-a="close">닫기</button></div>`;
+const notiBox=()=>`<div id="nfh" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 10px"><h3 style="margin:0">🔔 알림</h3>${NOTI.unread?`<button class="btn sm o" data-a="nxAll">모두 읽음</button>`:""}</div>${ivBell()/* [초대] 받은 팀 초대 (수락·거절) — invite.js */}${NOTI.list.length?`<div class="nfl">${NOTI.list.map(x=>`<button class="nfi${x.r?"":" new"}" data-a="nxGo" data-id="${x.id}" data-l="${E(x.l||"")}"><span>${E(x.t)}</span><span class="m">${ago(x.at)}</span></button>`).join("")}</div>`:`<p class="empty">아직 알림이 없어요.</p>`}<div class="row" style="justify-content:space-between;align-items:center"><span class="m" style="font-size:12px">최근 50개까지 보여요.</span><button class="btn o" data-a="close">닫기</button></div>`;
 
 // [관리자] 공지 관리 탭 (page-admin.js의 ATABS에 'notices'로 연결됨). 위: 새 공지 쓰기 / 아래: 등록된 공지
 // nxCk(id, 켜짐) = '맨 위에 고정' 체크 칸 (고정 공지는 목록 맨 위 + 홈 공지 줄에 보임)
@@ -39,7 +39,7 @@ const nxDo=(url,method,body,msg)=>{b.disabled=true;return api(url,method,body).t
 const one=()=>((S.adm||{}).notices||ANN).find(x=>x.id===+d.id);
 switch(a){
 case"nxNt":openM(annBox(+d.id||0),"600px");return loadAnn();
-case"nxBell":openM(notiBox(),"520px");return loadNoti().then(()=>{if($("#nfh"))$("#bx").innerHTML=notiBox()});
+case"nxBell":openM(notiBox(),"520px");return Promise.all([loadNoti(),loadInv()]).then(()=>{if($("#nfh"))$("#bx").innerHTML=notiBox()}); // loadInv = [초대] 받은 초대도 새로 받기
 case"nxGo":{const x=NOTI.list.find(v=>v.id===+d.id);
 if(x&&!x.r){x.r=true;NOTI.unread=Math.max(0,NOTI.unread-1);api(`/api/notis/${x.id}/read`,"POST").catch(()=>{})}
 closeM();hdDraw();const l=d.l||"";if(l.startsWith("#")){if(location.hash===l)render();else location.hash=l}return}

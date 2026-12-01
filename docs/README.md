@@ -48,6 +48,23 @@ index.html  뼈대만 있음                          Express 웹 서버
 
 ---
 
+## 기능별 파일 (새로 생긴 것)
+
+| 파일 | 설명서 | 기능 |
+|---|---|---|
+| `js/invite.js` | [invite.md](invite.md) | 🔗 회원 고유 링크(`#u/코드`) · 📨 링크로 팀 초대 · 받은 초대 수락/거절 |
+| `js/contest-manage.js` | [contest-manage.md](contest-manage.md) | 🏆 공모전 목록을 서버에서 받기 · 관리자 공모전 등록 · 회원 등록 요청 |
+| `js/dashboard.js` | [dashboard.md](dashboard.md) | 📊 마이페이지 대시보드 (역할 도넛 · 지원 성과 · 앞으로 14일) |
+| `js/roles.js` | [roles.md](roles.md) | 🧩 모집 직무 체크박스 · 직무별 인원 · 다 구한 직무 회색 표시 |
+
+---
+
+## DB 설계
+
+[db-design.md](db-design.md) — 표 설계 **초안** (아직 적용 안 함) · SQL: [db-schema-draft.sql](db-schema-draft.sql)
+
+---
+
 ## 새 기능 만들 때 순서
 
 1. **서버**: `server.js`에 `app.post("/api/...")` 추가 (API 담당과 상의)

@@ -58,6 +58,12 @@ send(b, `/api/apps/${x.aid}/decide`, "POST", {ok:true}, "합격 처리했어요.
 서버에서 **모집글 · 내 지원 · 받은 신청서**를 한꺼번에 다시 받아 `TM`, `S.apps`, `S.recv`에 넣고 `render()`.
 - 마이페이지 프로필도 같이 불러옴 (`mpLoadProf()`)
 - 📢 공지 · 🔔 내 알림도 같이 불러옴 (`loadAnn()` · `loadNoti()`, [notice.js](notice.md))
+- 받은 팀 초대 · 대시보드도 같이 불러옴 (`loadInv()` [invite.js](invite.md) · `loadDash()` [dashboard.js](dashboard.md))
+- 공모전 목록(`C`)을 모집글과 같이 받음 (`loadC()`, [contest-manage.js](contest-manage.md)) → 그 뒤에 `cid` 연결
+
+### `clearUserCache()`
+로그인 · 로그아웃할 때 앞 사람의 데이터(팀채팅 방 `R` · 받은 초대 · 대시보드 · 링크 화면)를 브라우저에서 지움.
+안 지우면 계정을 바꿨을 때 앞 사람의 팀채팅 내용이 잠깐 남아 있을 수 있음.
 - 모집글마다 공모전 번호 `cid` 붙임
 - 서버의 지원 상태 `p`(합격) · `r`(불합격)은 화면에선 `c`(확인 요망)로 바꿔서 보여 줌. 결과는 `res`에 `"합"` / `"불"`
 - 로그인/로그아웃 후, 무언가 저장한 뒤 부름
@@ -96,6 +102,7 @@ case"awDel": S.prof.aw.splice(+d.i, 1); mpSaveProf("수상내역을 삭제했어
 - `break`로 끝나면 → 맨 아래 `render()`로 다시 그림 / `return`으로 끝나면 → 안 그림 (창을 열었거나, 요청이 끝나면 알아서 그려질 때)
 - `adm`으로 시작하는 이름은 `page-admin.js`의 `admAct()`로 넘김
 - `nx`로 시작하는 이름(📢 🔔 · 공지 관리)은 `notice.js`의 `nxAct()`로 넘김
+- `iv`(초대) → `invite.js`의 `ivAct()` · `cm`(공모전 관리) → `contest-manage.js`의 `cmAct()` · `ds`(대시보드) → `dashboard.js`의 `dsAct()` · `rs`(모집 직무) → `roles.js`의 `rsAct()`
 
 ### case 목록
 
@@ -115,7 +122,7 @@ case"awDel": S.prof.aw.splice(+d.i, 1); mpSaveProf("수상내역을 삭제했어
 | `apply` → `applyOk` | 지원 창 (로그인 안 했으면 로그인 창) → 자기소개서 10자 검사 → `POST /api/posts/:id/apply` |
 | `cancelApp` → `cancelOk` | 대기 중인 지원 취소 |
 | `bsearch` · `bclr` · `bf` | 게시판 검색 · 초기화 · 단계 탭 |
-| `recruitOk` | 모집글 등록(`POST`) 또는 수정(`PUT`). 끝나면 그 글 상세로 이동 |
+| `recruitOk` | 모집글 등록(`POST`) 또는 수정(`PUT`). 직무는 `rsSlots()`([roles.js](roles.md))로 `slots: [{r, n, done}]`를 보냄. 최대 인원 `max`는 `#rmax` 칸에서 따로. 끝나면 그 글 상세로 이동 |
 | `edit` · `del` → `delOk` | 수정 화면 열기 · 삭제 확인 → 삭제 (완료된 프로젝트는 서버가 거절) |
 | `pStat` | 팀장: 모집 마감하기 / 다시 열기 (`d.v` = `closed` / `open`) → `POST /api/posts/:id/status` |
 | `report` → `reportOk` | 모집글/회원 신고 |

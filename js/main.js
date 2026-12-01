@@ -10,7 +10,7 @@ $("#menu").innerHTML=[["board","게시판"],["contest","주요공모전"],["team
 $("#auth").innerHTML=S.user?`<span>${E(S.user.name)}님</span><a href="#" data-a="logout">로그아웃</a>${isAdmin()?"":`<a href="#" data-a="quit">회원탈퇴</a>`}`:`<a href="#" data-a="login">로그인</a><a href="#" data-a="join">회원가입</a>`;
 hdDraw(); // [공지·알림] 📢 🔔 아이콘 · 홈 공지 줄 (notice.js)
 // 주소 → 화면 함수 연결표 (예: #mypage → pMy). 새 페이지를 만들면 여기에 한 칸 추가. 없는 주소면 홈(pHome)
-$("#app").innerHTML=({home:pHome,board:pBoard,post:pPost,contest:pContest,recruit:pRecruit,team:pTeam,mypage:pMy,admin:pAdmin}[h]||pHome)(q);
+$("#app").innerHTML=({home:pHome,board:pBoard,post:pPost,contest:pContest,recruit:pRecruit,team:pTeam,mypage:pMy,admin:pAdmin,u:pUser}[h]||pHome)(q); // u = [초대] 회원 고유 링크 화면 (#u/코드, invite.js)
 const ms=$("#ms");if(ms)ms.scrollTop=ms.scrollHeight}
 // 입력 중인 글자·커서·채팅 스크롤 위치를 지키면서 다시 그림 (자동 갱신용)
 function softRender(){const a=document.activeElement,fid=a&&a.id,pos=a&&a.selectionStart,keep={};

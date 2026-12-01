@@ -37,16 +37,17 @@ const myTeams=()=>TM.filter(t=>t.mine||(myApp(t.id)||{}).st==="a"); // 내가 �
 // ACC = 계정 상태 → [이름, 색]
 const ACC={active:["계정 정상","var(--l1)"],suspended:["계정 일시 정지","var(--l2)"],banned:["계정 영구 차단","var(--l3)"],dormant:["휴면 계정","#7a7a85"],withdrawn:["탈퇴","#444"],purged:["탈퇴","#aaa"]};
 // 이 팀에서의 채팅 상태 (신고는 신고가 일어난 팀에만 적용, global은 관리자가 모든 팀에서 박탈)
-const CHT={muted:["이 팀 채팅 정지 (신고 확인 중)","var(--l2)"],banned:["이 팀 채팅 영구 박탈","var(--l3)"],global:["전체 채팅 박탈 (관리자)","var(--l3)"]};
-const CHAT_LOCK={muted:"이 팀채팅에서 신고가 접수되어 관리자가 확인할 때까지 채팅을 할 수 없어요. 다른 팀채팅은 그대로 쓸 수 있어요.",banned:"이 팀채팅에서 채팅 권한이 영구 박탈되어 채팅을 할 수 없어요.",global:"관리자가 채팅 권한을 박탈해 모든 팀채팅에서 채팅을 할 수 없어요."};
+// [채팅 신고] 신고만으로는 정지되지 않고, 관리자가 확인한 뒤 suspended(기간 정지) 또는 banned(영구)가 됨
+const CHT={suspended:["이 팀 채팅 정지 (기간)","var(--l2)"],banned:["이 팀 채팅 영구 박탈","var(--l3)"],global:["전체 채팅 박탈 (관리자)","var(--l3)"]};
+const CHAT_LOCK={suspended:"관리자가 신고를 확인해 이 팀채팅에서 채팅이 정지됐어요. 다른 팀채팅은 그대로 쓸 수 있어요.",banned:"이 팀채팅에서 채팅 권한이 영구 박탈되어 채팅을 할 수 없어요.",global:"관리자가 채팅 권한을 박탈해 모든 팀채팅에서 채팅을 할 수 없어요."};
 // memberPanel(방) = '팀원 관리' 탭 내용 (팀장에게만 보임)
 function memberPanel(r){return `<div><b>팀원 관리</b> <span class="m">팀장에게만 보이는 탭이에요</span>
 ${r.members.map(m=>{const a=m.status&&ACC[m.status],c=m.chat&&CHT[m.chat];
 const tags=[m.lead?badge("팀장","var(--ink)"):"",m.editor?badge("수정 권한","#2b6de0"):"",a?badge(a[0],a[1]):"",c?badge(c[0],c[1]):""].join("");
-const info=m.status==="suspended"&&m.until?`<span class="m" style="display:block">정지 해제: ${fd(m.until)}</span>`:"";
+const info=(m.status==="suspended"&&m.until?`<span class="m" style="display:block">정지 해제: ${fd(m.until)}</span>`:"")+(m.chatUntil?`<span class="m" style="display:block">채팅 정지 해제: ${fd(m.chatUntil)}</span>`:"");
 const btns=m.lead||!m.uid?"":`<span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm o" data-a="tmEditor" data-uid="${E(m.uid)}" data-on="${m.editor?0:1}">${m.editor?"권한 회수":"수정 권한 주기"}</button><button class="btn sm r" data-a="tmKick" data-uid="${E(m.uid)}" data-n="${E(m.n)}">내보내기</button></span>`;
 return `<div class="it"><div style="min-width:0"><b>${E(m.n)} <span class="rl">${E(m.r)}</span></b><span style="display:block;margin-top:2px">${tags}${m.uid?"":`<span class="m">예시 팀원</span>`}</span>${info}</div>${btns}</div>`}).join("")}
-<p class="m" style="margin:8px 0 0">수정 권한을 받은 팀원은 공지 작성, 투표·일정 수정과 삭제를 할 수 있어요. 내보낸 팀원은 팀채팅에 들어올 수 없고 이 팀에 다시 지원할 수 없어요.</p></div>`}
+<p class="m" style="margin:8px 0 0">수정 권한을 받은 팀원은 공지 작성, 투표·일정 수정과 삭제를 할 수 있어요. 내보낸 팀원은 팀채팅에 들어올 수 없고 이 팀에 다시 지원할 수 없어요.</p>${ivPanel(r)}</div>`} // ivPanel = [초대] 링크로 팀원 초대 (invite.js)
 
 // pTeam() = 팀채팅 화면 (#team). 위: 팀 선택 / 가운데: 탭 / 아래: 탭 내용(p)
 //   아래 if 하나가 탭 하나: nt 공지 · chat 채팅 · lib 자료 · vt 투표 · mem 팀원 관리 · 나머지(else) 캘린더
@@ -70,7 +71,7 @@ if(S.tt==="nt")p=(ed?`<input id="nti" placeholder="공지 제목"><textarea id="
 // 채팅: 다른 사람 말풍선을 우클릭하면 신고 메뉴. 채팅 정지 중이면 입력칸이 잠김
 else if(S.tt==="chat"){const blocked=pm.chat&&pm.chat!=="ok";
 p=`<div class="msgs" id="ms">${r.msgs.length?"":`<p class="empty">아직 메시지가 없어요. 첫 메시지를 보내 보세요.</p>`}${r.msgs.map((m,i)=>`<div class="mg${m.me?" me":""}"${m.me?"":` data-mid="${m.id}" title="우클릭하면 신고할 수 있어요"`}><small>${E(m.w)}</small><div class="bb">${E(m.t)}</div><small>${m.h} <button class="ck${m.my?" on":""}" data-a="ck" data-i="${i}">✓ 확인 ${m.ck+(m.my?1:0)}</button></small></div>`).join("")}</div>
-${blocked?`<p class="red" style="margin:10px 0 0;font-size:14px">${CHAT_LOCK[pm.chat]||CHAT_LOCK.muted}</p>`:""}
+${blocked?`<p class="red" style="margin:10px 0 0;font-size:14px">${CHAT_LOCK[pm.chat]||CHAT_LOCK.banned}${pm.chat==="suspended"&&pm.chatUntil?` (${fd(pm.chatUntil)}에 풀려요)`:""}</p>`:""}
 <div class="row"><input id="ci" placeholder="${blocked?"지금은 채팅을 할 수 없어요":"메시지를 입력하세요"}" aria-label="메시지" ${blocked?"disabled":""}><button class="btn r" data-a="send" ${blocked?"disabled":""}>보내기</button></div>`}
 
 // 자료: 누구나 추가. 삭제는 자기가 올린 자료만 (팀장은 모두) (x.can)
