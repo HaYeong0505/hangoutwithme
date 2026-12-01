@@ -3,11 +3,11 @@
 // 팀(TM)은 서버에서 불러온 모집글이고, t.cid(공모전 번호)는 actions.js의 loadAll에서 연결
 
 const tOf=id=>TM.filter(t=>t.cid===id),open=t=>!isClosed(t); // 이 공모전의 팀 / 아직 모집 중인 팀
-const gi=c=>GR[C.indexOf(c)%4]; // 홈 포스터와 같은 색을 쓰도록 C 안의 순서로 색을 고름
+const gi=c=>GR[C.indexOf(c)%4].split(",")[0]; // C 안의 순서로 색을 고름. 그라데이션 없이 GR 두 색 중 첫 번째 색 하나만 (단색)
 
 // cCard(공모전) = 주요공모전 목록의 공모전 카드 한 장 (모집 중인 팀 수 포함)
 function cCard(c){const n=tOf(c.id).filter(open).length;
-return `<article class="card"><a class="poster" href="#contest/${c.id}" style="background:linear-gradient(150deg,${gi(c)})"><span class="m" style="color:#fff">${E(c.h)} · <b style="font-size:13px">${dd(c.d)}</b></span><b>${E(c.t)}</b></a>
+return `<article class="card"><a class="poster" href="#contest/${c.id}" style="background:${gi(c)}"><span class="m" style="color:#fff">${E(c.h)} · <b style="font-size:13px">${dd(c.d)}</b></span><b>${E(c.t)}</b></a>
 <p class="m" style="margin:0">${E(c.info)}</p><div><span class="m">참여 가능 직군</span><br>${rl(c.roles)}</div>
 <div style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;gap:8px"><span class="m">마감 ${md(c.d)} · 모집 중인 팀 <b class="red">${n}</b></span><a class="btn sm o" href="#contest/${c.id}">자세히 보기</a></div></article>`}
 
@@ -29,7 +29,7 @@ if(!c)return `<div class="in"><h2 class="pt">주요공모전</h2><div class="box
 const ts=tOf(c.id),fl=ts.filter(t=>S.ctr==="전체"||t.need.includes(S.ctr)),closed=dn(c.d)<0;
 const info=[["주최",c.h],["접수 기간",(c.p?dot(c.p)+" ~ ":"~ ")+dot(c.d)],["참가 대상",c.who],["시상",c.prize],["제출물",c.sub]].filter(x=>x[1]);
 return `<div class="in"><p class="bc"><a href="#contest">주요공모전</a> › ${E(c.t)}</p>
-<div class="cb" style="background:linear-gradient(120deg,${gi(c)})"><span>${E(c.h)} · <b>${dd(c.d)}</b></span><h2>${E(c.t)}</h2><span>접수 ${c.p?dot(c.p)+" ~ ":"~ "}${dot(c.d)}</span>
+<div class="cb" style="background:${gi(c)}"><span>${E(c.h)} · <b>${dd(c.d)}</b></span><h2>${E(c.t)}</h2><span>접수 ${c.p?dot(c.p)+" ~ ":"~ "}${dot(c.d)}</span>
 <div class="row" style="margin-top:16px">${closed?"":`<button class="btn w" data-a="mkTeam" data-id="${c.id}">이 공모전으로 팀 만들기</button>`}${c.url?`<a class="btn" style="background:none;color:#fff;border-color:#fff" href="${E(c.url)}" target="_blank" rel="noopener">공모전 요강 보기 ↗</a>`:""}</div></div>
 <div class="two" style="margin-top:20px">
 <section class="box"><h3 class="bh">공모전 내용</h3><p style="margin:0">${E(c.info)}</p><dl class="ib">${info.map(([k,v])=>`<dt>${k}</dt><dd>${E(v)}</dd>`).join("")}</dl></section>

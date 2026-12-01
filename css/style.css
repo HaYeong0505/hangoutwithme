@@ -362,12 +362,6 @@ h2.pt {
   text-align:left;
   width:100%;
 }
-.poster::after {
-  content:"";
-  position:absolute;
-  inset:0;
-  background:linear-gradient(transparent 35%,rgba(0,0,0,.5));
-}
 .poster>* {
   position:relative;
   z-index:1;
@@ -895,13 +889,6 @@ button.rl.rb:hover:not(:disabled) {
   padding:30px 30px 26px;
   margin-top:12px;
   overflow:hidden;
-}
-.cb::after {
-  content:"";
-  position:absolute;
-  inset:0;
-  background:linear-gradient(90deg,rgba(0,0,0,.25),transparent 70%);
-  pointer-events:none;
 }
 .cb>* {
   position:relative;
