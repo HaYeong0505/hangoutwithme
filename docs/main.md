@@ -17,7 +17,7 @@
 
 | 주소 | 화면 함수 | 파일 |
 |---|---|---|
-| `#home` (또는 없음) | `pHome()` | page-board.js |
+| `#home` (또는 없음) | `pHome()` | page-home.js |
 | `#board` | `pBoard()` | page-board.js |
 | `#post/3` | `pPost("3")` | page-board.js |
 | `#recruit` | `pRecruit()` | page-board.js |

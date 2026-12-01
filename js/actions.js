@@ -112,9 +112,9 @@ case"report":{if(!S.user){toast("로그인이 필요해요.");return authM()}con
 case"reportOk":return send(b,"/api/reports","POST",{ttype:d.t,tid:d.id,reason:$("#rpr").value,detail:$("#rpd").value},"신고가 접수됐어요. 관리자가 확인할게요.");
 // [게시판] 단계 탭 (0 전체 · 1 초보 · 2 중급 · 3 고급)
 case"bf":S.f=+d.v;break;
-// [팀채팅] 탭 바꾸기 · 자료 필터 / [팀채팅·마이페이지] 캘린더 달 넘기기(mv) · 날짜 고르기(sel)
+// [팀채팅] 탭 바꾸기 · 자료 필터 / [팀채팅·마이페이지·홈] 캘린더 달 넘기기(mv) · 날짜 고르기(sel)
 case"tt":S.tt=d.v;if(S.user)loadRoom(S.tid);break;case"lf":S.lf=d.v;break; // 탭을 바꿀 때마다 최신 내용으로
-case"mv":{const o=location.hash==="#mypage"?S.mm:S.cm;o.m+=+d.v;if(o.m<0){o.m=11;o.y--}if(o.m>11){o.m=0;o.y++}break}
+case"mv":{const o=location.hash.startsWith("#team")?S.cm:S.mm; /* 팀채팅 달력만 S.cm, 홈·마이페이지 달력은 S.mm */o.m+=+d.v;if(o.m<0){o.m=11;o.y--}if(o.m>11){o.m=0;o.y++}break}
 case"sel":S.sel=d.d;break;
 // ---- 팀채팅 (모두 서버에 저장됨) ----
 // 공지 등록: 첨부 파일이 있으면 먼저 올리고(upFile) 공지를 저장
