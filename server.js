@@ -167,7 +167,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS team_editors ( -- 팀장이 '수정 권한'�
   pid INTEGER, uid TEXT, PRIMARY KEY (pid, uid)
 )`);
 db.exec(`CREATE TABLE IF NOT EXISTS team_chat_block ( -- 팀별 채팅 제한: 신고가 일어난 그 팀채팅에서만 적용
-  pid INTEGER, uid TEXT, status TEXT,               -- muted 신고 접수(관리자 확인 전) | banned 이 팀에서 영구 박탈
+  pid INTEGER, uid TEXT, status TEXT,               -- suspended 기간 정지(until까지) | banned 이 팀에서 영구 박탈 (관리자가 신고를 확인한 뒤에만 생김)
   reason TEXT, created_at TEXT, PRIMARY KEY (pid, uid)
 )`);
 db.exec(`CREATE TABLE IF NOT EXISTS team_av (       -- 시간 조율: 이 사람은 d 날짜 h시(0~23)에 가능
@@ -183,14 +183,54 @@ db.exec(`CREATE TABLE IF NOT EXISTS profiles (      -- [마이페이지] 개인 
 )`);
 addCol("profiles", "photo", "TEXT");                  // [마이페이지] 프로필 사진 파일 이름 (uploads 폴더 안, 예: "3fa9….jpg") (profiles 표를 만든 다음에 있어야 함)
 
-// 이전 버전에서 신고로 '전체 채팅'이 정지된 회원은 신고가 일어난 팀에만 정지를 남기고 전체 정지는 풂
-for (const u of db.prepare("SELECT id FROM users WHERE chat_status='muted'").all()) {
-  for (const r of db.prepare("SELECT snap FROM reports WHERE ttype='msg' AND status='open'").all()) {
-    const s = JSON.parse(r.snap || "{}");
-    if (s.uid === u.id && s.pid) db.prepare("INSERT OR IGNORE INTO team_chat_block (pid,uid,status,reason,created_at) VALUES (?,?,'muted','채팅 신고 접수 (관리자 확인 대기)',?)").run(s.pid, u.id, now());
+// [초대] 회원마다 고유 링크 코드 (예: 링크 …/#u/a8F3k2Qz). 아이디를 드러내지 않으려고 무작위 8글자를 따로 만듦
+addCol("users", "link_code", "TEXT");
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_link_code ON users (link_code)");
+// newCode() = 아직 아무도 안 쓰는 8글자 코드
+function newCode() {
+  for (;;) {
+    const c = crypto.randomBytes(9).toString("base64url").replace(/[-_]/g, "").slice(0, 8);
+    if (c.length === 8 && !db.prepare("SELECT 1 FROM users WHERE link_code=?").get(c)) return c;
   }
-  db.prepare("UPDATE users SET chat_status='ok', chat_reason=NULL WHERE id=?").run(u.id);
 }
+for (const u of db.prepare("SELECT id FROM users WHERE link_code IS NULL").all()) db.prepare("UPDATE users SET link_code=? WHERE id=?").run(newCode(), u.id);
+// [초대] invites 표 = 팀장이 링크로 보낸 팀 초대. role 맡을 직무, msg 30자 메시지
+//   status: w 대기 · a 수락 · d 거절 · c 팀장이 취소 · x 무효(정원 참·프로젝트 완료 등으로 수락 못 함)
+db.exec(`CREATE TABLE IF NOT EXISTS invites (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, pid INTEGER, from_uid TEXT, to_uid TEXT, role TEXT, msg TEXT,
+  status TEXT DEFAULT 'w', created_at TEXT, updated_at TEXT
+)`);
+addCol("apps", "via", "TEXT"); // [초대] 'invite'면 지원이 아니라 초대를 수락해서 합류한 기록
+
+// [공모전 관리] contests 표 = 주요공모전 목록 (관리자가 등록·수정·삭제). roles = 참여 가능 직군 JSON 배열
+db.exec(`CREATE TABLE IF NOT EXISTS contests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, t TEXT UNIQUE, h TEXT, p TEXT, d TEXT, info TEXT, who TEXT, prize TEXT, sub TEXT, url TEXT,
+  roles TEXT DEFAULT '[]', created_at TEXT, updated_at TEXT
+)`);
+// [공모전 관리] contest_reqs 표 = 일반 회원의 공모전 등록 요청 (status: open 접수 · done 등록함 · rejected 반려)
+db.exec(`CREATE TABLE IF NOT EXISTS contest_reqs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, title TEXT, url TEXT, note TEXT,
+  status TEXT DEFAULT 'open', admin_note TEXT, contest_id INTEGER, created_at TEXT, handled_at TEXT
+)`);
+// 처음 실행할 때만 예전에 화면(data.js)에 적혀 있던 공모전 4개를 넣음 (번호 1~4 그대로)
+if (!db.prepare("SELECT COUNT(*) n FROM contests").get().n) {
+  const ins = db.prepare("INSERT INTO contests (id,t,h,p,d,info,who,prize,sub,url,roles,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)");
+  for (const c of [
+    [1, "MTN 중소기업 광고 공모전", "MTN", "2026-11-03", "2026-12-04", "중소기업 제품·서비스를 알리는 광고 아이디어와 15초 영상 시안을 공모합니다.", "대학생·대학원생 (팀 최대 4명)", "대상 300만원 · 최우수상 150만원 · 우수상 50만원", "광고 기획서(PDF 10장 이내) + 15초 영상 시안", "https://example.com/mtn", ["기획", "카피", "디자인", "영상"]],
+    [2, "서울 영상 공모전 밤로그", "서울시", "2026-10-27", "2026-11-27", "서울의 밤 풍경을 담은 1분 이내 숏폼 영상을 모집합니다.", "서울 소재 대학 재학생·휴학생 누구나", "대상 200만원 · 입선 10팀 각 20만원", "세로형 숏폼 영상(1분 이내, mp4)", "https://example.com/nightlog", ["기획", "영상"]],
+    [3, "AI 융합교육 플랫폼 챌린지", "교육부", "2026-11-10", "2026-12-18", "교육용 AI 서비스를 직접 구현해 발표하는 개발 공모전입니다.", "전국 대학생 (2~5인 팀)", "장관상 500만원 · 우수상 200만원 · 장려상 100만원", "동작하는 서비스 데모 + 발표 자료 + GitHub 저장소", "https://example.com/ai-edu", ["기획", "프론트", "백엔드"]],
+    [4, "연구재단 50주년 엠블럼 디자인", "한국연구재단", "2026-11-01", "2026-12-02", "재단 50주년을 기념하는 엠블럼 디자인을 공모합니다.", "제한 없음 (개인·팀 모두 가능)", "최우수 1점 300만원 · 우수 2점 각 100만원", "엠블럼 원본(AI) + 설명서(A4 1장)", "https://example.com/emblem", ["디자인"]],
+  ]) ins.run(...c.slice(0, 10), JSON.stringify(c[10]), now(), now());
+}
+
+// [채팅 신고] 채팅 제한에 기간(until)을 둘 수 있게 함 (suspended = 기간 정지, banned = 영구)
+addCol("team_chat_block", "until", "TEXT");
+// 이제 신고만으로는 정지하지 않음 → 예전 방식으로 '신고 접수만으로' 걸린 제한(muted)은 풀고, 신고는 관리자 확인 대기로 남김
+db.prepare("DELETE FROM team_chat_block WHERE status='muted'").run();
+
+// 이전 버전에서 신고로 '전체 채팅'이 정지된 회원은 신고가 일어난 팀에만 정지를 남기고 전체 정지는 풂
+// [채팅 신고] 이제는 신고만으로 정지하지 않으니, 신고 대기는 신고 관리 목록에만 남기고 정지는 걸지 않음
+db.prepare("UPDATE users SET chat_status='ok', chat_reason=NULL WHERE chat_status='muted'").run();
 
 // 처음 실행할 때만 예시 모집글을 넣음
 if (!db.prepare("SELECT COUNT(*) n FROM posts").get().n) {
@@ -206,11 +246,16 @@ if (!db.prepare("SELECT COUNT(*) n FROM posts").get().n) {
   for (const [name, ct, lv, cond, max, need, mem] of seed) ins.run(ct, name, lv, cond, max, JSON.stringify(need), JSON.stringify(m(mem)), now());
 }
 
+// [모집 직무] 직무마다 몇 명 뽑는지 + 다 구했는지. slots = JSON [{r:"기획", n:2, done:false}] (need는 직무 이름 목록으로 그대로 둠)
+addCol("posts", "slots", "TEXT");
+for (const p of db.prepare("SELECT id, need FROM posts WHERE slots IS NULL").all()) // 예전 글은 직무마다 1명 · 모집 중으로 채움
+  db.prepare("UPDATE posts SET slots=? WHERE id=?").run(JSON.stringify(JSON.parse(p.need || "[]").map(r => ({ r, n: 1, done: false }))), p.id);
+
 // 자주 쓰는 찾기: findUser(아이디) 회원 · findPost(번호) 모집글 · findApp(번호) 지원서
 const findUser = id => db.prepare("SELECT * FROM users WHERE id=?").get(id);
 const findPost = id => db.prepare("SELECT * FROM posts WHERE id=?").get(id);
 const findApp = id => db.prepare("SELECT * FROM apps WHERE id=?").get(id);
-const pub = u => ({ id: u.id, name: u.name, email: u.email, role: u.role || "user" }); // 해시는 응답에 넣지 않기
+const pub = u => ({ id: u.id, name: u.name, email: u.email, role: u.role || "user", code: u.link_code || "" }); // 해시는 응답에 넣지 않기 (code = [초대] 내 고유 링크 코드)
 
 // 탈퇴 회원 개인정보 파기: 이름·이메일·비밀번호를 지우고 기록에는 '탈퇴한 회원'으로 남김
 const GONE = "탈퇴한 회원";
@@ -322,10 +367,11 @@ app.post("/api/signup", async (req, res) => {
   if (!id || !pw || !name || !email) return res.status(400).json({ error: "모든 항목을 입력해 주세요." });
   if (findUser(id)) return res.status(409).json({ error: "이미 사용 중인 ID예요." });
   const hash = await bcrypt.hash(pw, 10);
-  db.prepare("INSERT INTO users (id,name,email,hash,role,status,last_login,created_at) VALUES (?,?,?,?, 'user','active',?,?)")
-    .run(id, name, email, hash, now(), now());
+  const code = newCode(); // [초대] 고유 링크 코드
+  db.prepare("INSERT INTO users (id,name,email,hash,role,status,last_login,created_at,link_code) VALUES (?,?,?,?, 'user','active',?,?,?)")
+    .run(id, name, email, hash, now(), now(), code);
   req.session.uid = id;
-  res.json({ id, name, email, role: "user" });
+  res.json({ id, name, email, role: "user", code });
 });
 
 // 로그인: 비밀번호 확인 → 정지·차단·탈퇴 상태 확인 (휴면이면 풀어 줌) → 세션에 아이디 저장
@@ -389,7 +435,7 @@ function postOut(p, u) {
   return {
     id: p.id, owner: p.owner, ownerName: p.owner_name, ctitle: p.ctitle, name: p.name, lv: p.lv, cond: p.cond,
     desc: p.descr || "", // [게시판] 팀 설명
-    max: p.max, need: JSON.parse(p.need), mem: mem.map(x => `${x.n}(${x.r})`), status: p.status,
+    max: p.max, need: JSON.parse(p.need), slots: slotsOf(p), mem: mem.map(x => `${x.n}(${x.r})`), status: p.status,
     done: !!p.done_at, // [마이페이지] 프로젝트 완료됨
     blinded: !!p.blinded, blindReason: mine || (u && u.role === "admin") ? p.blind_reason : undefined, mine,
   };
@@ -402,33 +448,50 @@ app.get("/api/posts", (req, res) => {
   res.json(rows.map(p => postOut(p, u)));
 });
 // readPostBody(보낸 내용) = 모집글 작성·수정 때 보낸 값 검사하고 정리하기
-function readPostBody(b) {
-  const need = Array.isArray(b.need) ? b.need.map(s => String(s).trim()).filter(Boolean) : [];
+// curMax = 수정할 때 지금 최대 인원 (max를 안 보내면 그대로 둠, 새 글이면 4)
+function readPostBody(b, curMax) {
+  // [모집 직무] slots [{r, n, done}]가 오면 직무 목록을 여기서 만듦. 없으면 예전 방식(need만)
+  //   최대 인원(max)은 직무별 인원과 완전히 따로 (한 사람이 직무 여러 개를 맡을 수 있어서). 직무 인원을 늘리거나 직무를 지워도 max는 안 바뀜
+  let slots = null;
+  if (Array.isArray(b.slots)) {
+    const seen = new Set(); slots = [];
+    for (const s of b.slots) {
+      const r = String((s && s.r) || "").trim().slice(0, 20), n = Math.round(+(s && s.n));
+      if (!r || seen.has(r)) continue;
+      if (!(n >= 1 && n <= 9)) return { error: `"${r}" 모집 인원은 1~9명으로 적어 주세요.` };
+      seen.add(r); slots.push({ r, n, done: !!s.done });
+    }
+  }
+  const need = slots ? slots.map(s => s.r) : Array.isArray(b.need) ? b.need.map(s => String(s).trim()).filter(Boolean) : [];
   const v = { ctitle: String(b.ctitle || "").trim(), name: String(b.name || "").trim(), cond: String(b.cond || "").trim(),
-    lv: +b.lv, max: Math.round(+b.max), need, desc: String(b.desc || "").trim().slice(0, 1000) }; // desc: [게시판] 팀 설명 (선택)
+    lv: +b.lv, max: b.max == null ? (curMax || 4) : Math.round(+b.max), need, desc: String(b.desc || "").trim().slice(0, 1000) }; // desc: [게시판] 팀 설명 (선택)
+  v.slots = slots || need.map(r => ({ r, n: 1, done: false }));
   if (!v.ctitle || !v.name || !v.cond || !need.length) return { error: "공모전, 팀명, 모집 조건, 모집 직무를 모두 입력해 주세요." };
   if (![1, 2, 3].includes(v.lv)) return { error: "참여 수준이 올바르지 않아요." };
   if (!(v.max >= 2 && v.max <= 10)) return { error: "최대 인원은 2~10명으로 정해 주세요." };
   return { v };
 }
+// [모집 직무] slotsOf(모집글) = 직무별 인원 · 다 구했는지 / openRole(모집글, 직무) = 아직 뽑는 직무인지
+function slotsOf(p) { try { const s = JSON.parse(p.slots || "null"); if (Array.isArray(s)) return s; } catch {} return JSON.parse(p.need || "[]").map(r => ({ r, n: 1, done: false })); }
+const openRole = (p, role) => slotsOf(p).some(s => s.r === role && !s.done);
 // 모집글 작성 (작성자가 팀장이 됨)
 app.post("/api/posts", requireUser, (req, res) => {
   const { v, error } = readPostBody(req.body || {});
   if (error) return res.status(400).json({ error });
-  const r = db.prepare("INSERT INTO posts (owner,owner_name,ctitle,name,lv,cond,max,need,mem,descr,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+  const r = db.prepare("INSERT INTO posts (owner,owner_name,ctitle,name,lv,cond,max,need,mem,descr,slots,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
     .run(req.user.id, req.user.name, v.ctitle, v.name, v.lv, v.cond, v.max, JSON.stringify(v.need),
-      JSON.stringify([{ uid: req.user.id, n: req.user.name, r: "팀장" }]), v.desc, now());
+      JSON.stringify([{ uid: req.user.id, n: req.user.name, r: "팀장" }]), v.desc, JSON.stringify(v.slots), now());
   res.json(postOut(findPost(r.lastInsertRowid), req.user));
 });
 // 모집글 수정 (팀장만)
 app.put("/api/posts/:id", requireUser, (req, res) => {
   const p = findPost(+req.params.id);
   if (!p || p.owner !== req.user.id) return res.status(404).json({ error: "수정할 수 있는 모집글이 아니에요." });
-  const { v, error } = readPostBody(req.body || {});
+  const { v, error } = readPostBody(req.body || {}, p.max);
   if (error) return res.status(400).json({ error });
   const max = Math.max(v.max, JSON.parse(p.mem).length);
-  db.prepare("UPDATE posts SET ctitle=?, name=?, lv=?, cond=?, max=?, need=?, descr=? WHERE id=?")
-    .run(v.ctitle, v.name, v.lv, v.cond, max, JSON.stringify(v.need), v.desc, p.id);
+  db.prepare("UPDATE posts SET ctitle=?, name=?, lv=?, cond=?, max=?, need=?, descr=?, slots=? WHERE id=?")
+    .run(v.ctitle, v.name, v.lv, v.cond, max, JSON.stringify(v.need), v.desc, JSON.stringify(v.slots), p.id);
   res.json(postOut(findPost(p.id), req.user));
 });
 // 모집글 삭제 (팀장만). 지원서와 팀채팅 내용도 같이 지움
@@ -470,6 +533,7 @@ app.post("/api/posts/:id/apply", requireUser, (req, res) => {
     return res.status(409).json({ error: "이미 지원한 팀이에요." });
   const role = String((req.body || {}).role || "");
   if (!JSON.parse(p.need).includes(role)) return res.status(400).json({ error: "모집 중인 직무를 골라 주세요." });
+  if (!openRole(p, role)) return res.status(400).json({ error: `${role} 직무는 모집이 끝났어요. 다른 직무를 골라 주세요.` }); // [모집 직무] 팀장이 '다 구함' 체크
   // [게시판] 자기소개서 10~500자, 프로필 함께 보내기 여부(share: 기본 보냄)
   const intro = String(req.body.intro || "").trim();
   if (intro.length < 10 || intro.length > 500) return res.status(400).json({ error: "자기소개서는 10자 이상 500자 이하로 작성해 주세요." });
@@ -742,13 +806,20 @@ const requireMember = (req, res, next) => requireUser(req, res, () => {
   next();
 });
 const deny = (res, msg) => res.status(403).json({ error: msg });
-// 이 팀에서의 채팅 상태: global(관리자가 전체 채팅 박탈) > 이 팀의 banned/muted > ok
+// 이 팀에서의 채팅 상태: global(관리자가 전체 채팅 박탈) > 이 팀의 banned(영구) / suspended(기간 정지) > ok
+// [채팅 신고] 기간 정지는 기간이 지나면 여기서 자동으로 풀림
 const chatState = (pid, u) => {
   if (!u) return null;
   if ((u.chat_status || "ok") === "banned") return "global";
-  const b = db.prepare("SELECT status FROM team_chat_block WHERE pid=? AND uid=?").get(pid, u.id);
+  const b = db.prepare("SELECT status, until FROM team_chat_block WHERE pid=? AND uid=?").get(pid, u.id);
+  if (b && b.status === "suspended" && b.until && b.until <= now()) {
+    db.prepare("DELETE FROM team_chat_block WHERE pid=? AND uid=?").run(pid, u.id);
+    return "ok";
+  }
   return b ? b.status : "ok";
 };
+// chatUntil(팀, 회원) = 기간 정지가 풀리는 시각 (기간 정지가 아니면 "")
+const chatUntil = (pid, uid) => { const b = db.prepare("SELECT until FROM team_chat_block WHERE pid=? AND uid=? AND status='suspended'").get(pid, uid); return b ? b.until : ""; };
 const NEED_EDITOR = "팀장이나 수정 권한을 받은 팀원만 할 수 있어요.";
 // 공지: 팀장은 모든 글, 권한을 받은 팀원은 자기 글만 수정·삭제
 const canEditNotice = (req, n) => req.lead || (req.editor && n.uid === req.user.id);
@@ -758,7 +829,7 @@ const canDelLib = (req, x) => req.lead || x.uid === req.user.id;
 const membersOf = p => JSON.parse(p.mem).map(m => {
   const u = m.uid && findUser(m.uid);
   return { uid: m.uid, n: m.n, r: m.r, lead: !!m.uid && m.uid === p.owner, editor: !!m.uid && isEditor(p.id, m.uid),
-    status: u ? u.status : null, until: u ? u.until : null, chat: chatState(p.id, u) };
+    status: u ? u.status : null, until: u ? u.until : null, chat: chatState(p.id, u), chatUntil: u ? chatUntil(p.id, u.id) : "" };
 });
 const fileKind = mime => mime.startsWith("image/") ? "img" : mime === "application/pdf" ? "pdf" : mime === "video/mp4" ? "mp4" : "";
 const removeFile = fid => {
@@ -800,7 +871,7 @@ app.get("/api/teams/:pid", requireMember, (req, res) => {
   const av = db.prepare("SELECT a.d, a.h, a.uid, IFNULL(u.name, a.uid) n FROM team_av a LEFT JOIN users u ON u.id=a.uid WHERE a.pid=?").all(pid)
     .map(a => ({ d: a.d, h: a.h, n: a.n, me: a.uid === me ? 1 : 0 }));
   // perm: 화면에서 버튼을 보여 줄지 정하는 데 씀 (실제 검사는 각 API가 다시 함)
-  const perm = { lead: req.lead, editor: req.editor, chat: chatState(pid, req.user) };
+  const perm = { lead: req.lead, editor: req.editor, chat: chatState(pid, req.user), chatUntil: chatUntil(pid, req.user.id) };
   res.json({ nt, msgs, lib, vt, ev, av, perm, members: req.lead ? membersOf(req.team) : undefined });
 });
 
@@ -850,12 +921,12 @@ app.put("/api/teams/:pid/nt/:id", requireMember, (req, res) => {
 });
 
 // 채팅
-const CHAT_BLOCK = { muted: "이 팀채팅에서 신고가 접수되어 관리자가 확인할 때까지 채팅을 할 수 없어요.",
+const CHAT_BLOCK = { suspended: "관리자가 신고를 확인해 이 팀채팅에서 채팅이 정지됐어요.",
   banned: "이 팀채팅에서 채팅 권한이 영구 박탈되어 채팅을 할 수 없어요.", global: "관리자가 채팅 권한을 박탈해 모든 팀채팅에서 채팅을 할 수 없어요." };
 // 채팅 보내기 (채팅이 정지된 사람은 막음)
 app.post("/api/teams/:pid/msgs", requireMember, (req, res) => {
   const cs = chatState(req.team.id, req.user);
-  if (cs !== "ok") return res.status(403).json({ error: CHAT_BLOCK[cs] || CHAT_BLOCK.muted, code: "chat_" + cs });
+  if (cs !== "ok") return res.status(403).json({ error: (CHAT_BLOCK[cs] || CHAT_BLOCK.banned) + (cs === "suspended" ? ` (${fmt(chatUntil(req.team.id, req.user.id))}에 풀려요)` : ""), code: "chat_" + cs });
   const t = str((req.body || {}).t, 1000);
   if (!t) return res.status(400).json({ error: "메시지를 입력해 주세요." });
   db.prepare("INSERT INTO team_msgs (pid,uid,uname,text,created_at) VALUES (?,?,?,?,?)").run(req.team.id, req.user.id, req.user.name, t, now());
@@ -869,7 +940,7 @@ app.post("/api/teams/:pid/msgs/:id/check", requireMember, (req, res) => {
   if (!del.changes) db.prepare("INSERT INTO team_msg_ck (mid,uid) VALUES (?,?)").run(m.id, req.user.id);
   res.json({ ok: true });
 });
-// 채팅 신고: 사유를 적어 신고하면, 신고당한 사람은 관리자가 확인할 때까지 채팅을 못 함
+// 채팅 신고: 사유를 적어 신고만 접수함. 정지는 관리자가 확인한 뒤에만 (POST /api/admin/reports/:id/chat)
 app.post("/api/teams/:pid/msgs/:id/report", requireMember, (req, res) => {
   const m = db.prepare("SELECT * FROM team_msgs WHERE id=? AND pid=?").get(+req.params.id, req.team.id);
   if (!m) return res.status(404).json({ error: "없는 메시지예요." });
@@ -881,13 +952,6 @@ app.post("/api/teams/:pid/msgs/:id/report", requireMember, (req, res) => {
   const snap = JSON.stringify({ pid: m.pid, team: req.team.name, uid: m.uid, uname: m.uname, text: m.text, at: m.created_at });
   db.prepare("INSERT INTO reports (ttype,tid,reporter,reason,detail,snap,created_at) VALUES ('msg',?,?,?,?,?,?)")
     .run(String(m.id), req.user.id, "채팅 신고", detail, snap, now());
-  const target = findUser(m.uid);
-  // 이 팀채팅에서만 채팅을 막음 (관리자 계정, 이미 영구 박탈된 경우는 그대로)
-  if (target && target.role !== "admin") {
-    const blk = db.prepare("INSERT OR IGNORE INTO team_chat_block (pid,uid,status,reason,created_at) VALUES (?,?,'muted',?,?)")
-      .run(req.team.id, target.id, "채팅 신고 접수 (관리자 확인 대기)", now());
-    if (blk.changes) notify(target.id, tn(req.team) + " 팀채팅에서 내 메시지가 신고되어, 관리자가 확인할 때까지 이 팀에서 채팅할 수 없어요.", "#team"); // [공지·알림] 새로 제한됐을 때만
-  }
   res.json({ ok: true });
 });
 
@@ -1033,8 +1097,216 @@ app.post("/api/teams/:pid/done", requireMember, (req, res) => {
   res.json({ ok: true });
 });
 
+// ===== [초대] 회원 고유 링크 · 팀 초대 =====
+// codeOf(붙여넣은 글자) = 링크 전체(…/#u/a8F3k2Qz)나 코드만 붙여넣어도 8글자 코드를 뽑아냄
+const codeOf = v => { const m = String(v || "").trim().match(/(?:#u\/)?([A-Za-z0-9]{8})\/?\s*$/); return m ? m[1] : ""; };
+const byCode = code => code ? db.prepare("SELECT * FROM users WHERE link_code=?").get(code) : null;
+// linkable(회원) = 링크로 보거나 초대할 수 있는 회원인지 (관리자·정지·차단·탈퇴 회원은 안 됨)
+const linkable = u => !!u && u.role !== "admin" && ["active", "dormant"].includes(u.status);
+const memOf = p => JSON.parse(p.mem);
+const inTeam = (p, uid) => p.owner === uid || memOf(p).some(m => m.uid === uid);
+// inviteTeams(나, 상대) = 내가 팀장인 진행 중인 팀 목록 + 그 사람을 초대할 수 있는지 (링크 화면의 '내 팀에 초대'용)
+function inviteTeams(me, to) {
+  return db.prepare("SELECT * FROM posts WHERE owner=? AND done_at IS NULL ORDER BY id DESC").all(me).map(p => ({
+    id: p.id, name: p.name, ctitle: p.ctitle, need: slotsOf(p).filter(s => !s.done).map(s => s.r), full: memOf(p).length >= p.max, member: inTeam(p, to.id),
+    pending: !!db.prepare("SELECT 1 FROM invites WHERE pid=? AND to_uid=? AND status='w'").get(p.id, to.id) }));
+}
+// 링크로 회원 보기: 로그인 안 했으면 이름만, 로그인했으면 프로필(소속·경력·수상·포폴·별점)까지. 아이디·이메일은 안 보냄
+app.get("/api/u/:code", (req, res) => {
+  const u = byCode(String(req.params.code));
+  if (!linkable(u)) return res.status(404).json({ error: "없거나 지금은 사용할 수 없는 링크예요." });
+  const me = viewer(req);
+  if (!me) return res.json({ code: u.link_code, name: u.name, login: false });
+  const ph = db.prepare("SELECT photo FROM profiles WHERE uid=?").get(u.id);
+  res.json({ code: u.link_code, name: u.name, login: true, self: me.id === u.id, photo: !!(ph && ph.photo), ...profOf(u.id),
+    rating: ratingOf(u.id), reviews: db.prepare("SELECT COUNT(*) n FROM reviews WHERE to_uid=?").get(u.id).n,
+    teams: me.id === u.id ? [] : inviteTeams(me.id, u) });
+});
+// 링크 화면의 프로필 사진 (로그인한 회원만)
+app.get("/api/u/:code/photo", requireUser, (req, res) => {
+  const u = byCode(String(req.params.code)), p = linkable(u) && db.prepare("SELECT photo FROM profiles WHERE uid=?").get(u.id);
+  if (!p || !p.photo) return res.status(404).json({ error: "사진이 없어요." });
+  res.set({ "Content-Type": p.photo.endsWith(".png") ? "image/png" : "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache" });
+  fs.createReadStream(path.join(UPLOAD_DIR, p.photo)).on("error", () => res.status(404).end()).pipe(res);
+});
+// 팀장: 초대 보내기 {link 고유 링크(또는 코드), role 맡길 직무, msg 30자 이내 메시지}
+app.post("/api/teams/:pid/invites", requireMember, (req, res) => {
+  const p = req.team, b = req.body || {};
+  if (!req.lead) return deny(res, "팀장만 초대할 수 있어요.");
+  if (p.done_at) return res.status(400).json({ error: "완료된 프로젝트에는 초대할 수 없어요." });
+  if (memOf(p).length >= p.max) return res.status(400).json({ error: "정원이 다 찼어요. 모집글 수정에서 직무별 인원을 늘린 뒤 초대해 주세요." });
+  const to = byCode(codeOf(b.link));
+  if (!linkable(to)) return res.status(404).json({ error: "링크를 확인해 주세요. 회원의 고유 링크를 그대로 붙여넣으면 돼요." });
+  if (to.id === req.user.id) return res.status(400).json({ error: "나 자신은 초대할 수 없어요." });
+  if (inTeam(p, to.id)) return res.status(409).json({ error: "이미 이 팀의 팀원이에요." });
+  if (db.prepare("SELECT 1 FROM invites WHERE pid=? AND to_uid=? AND status='w'").get(p.id, to.id))
+    return res.status(409).json({ error: "이미 초대를 보내고 답을 기다리는 중이에요." });
+  const role = str(b.role, 20), msg = String(b.msg || "").trim();
+  if (!JSON.parse(p.need).includes(role)) return res.status(400).json({ error: "맡길 직무를 골라 주세요." });
+  if (!openRole(p, role)) return res.status(400).json({ error: `${role} 직무는 '다 구함'으로 체크돼 있어요. 모집글 수정에서 체크를 풀거나 다른 직무를 골라 주세요.` }); // [모집 직무]
+  if ([...msg].length > 30) return res.status(400).json({ error: "메시지는 30자 이내로 적어 주세요." });
+  db.prepare("INSERT INTO invites (pid,from_uid,to_uid,role,msg,status,created_at,updated_at) VALUES (?,?,?,?,?, 'w',?,?)")
+    .run(p.id, req.user.id, to.id, role, msg, now(), now());
+  notify(to.id, `${tn(p)} 팀장 ${req.user.name}님이 ${role} 자리로 팀에 초대했어요${msg ? `: "${msg}"` : "."} 🔔 알림 창 맨 위에서 수락하거나 거절할 수 있어요.`, "#mypage"); // [공지·알림]
+  res.json({ ok: true, name: to.name });
+});
+// 팀장: 이 팀이 보낸 초대 (대기 중 + 최근 처리된 10개)
+app.get("/api/teams/:pid/invites", requireMember, (req, res) => {
+  if (!req.lead) return deny(res, "팀장만 볼 수 있어요.");
+  const out = i => ({ id: i.id, name: i.uname || GONE, role: i.role, msg: i.msg, st: i.status, at: i.updated_at });
+  const q = "SELECT i.*, u.name uname FROM invites i LEFT JOIN users u ON u.id=i.to_uid WHERE i.pid=? AND i.status";
+  res.json({ pending: db.prepare(q + "='w' ORDER BY i.id DESC").all(req.team.id).map(out),
+    recent: db.prepare(q + "!='w' ORDER BY i.updated_at DESC LIMIT 10").all(req.team.id).map(out) });
+});
+// 팀장: 대기 중인 초대 취소
+app.post("/api/teams/:pid/invites/:id/cancel", requireMember, (req, res) => {
+  if (!req.lead) return deny(res, "팀장만 취소할 수 있어요.");
+  const r = db.prepare("UPDATE invites SET status='c', updated_at=? WHERE id=? AND pid=? AND status='w'").run(now(), +req.params.id, req.team.id);
+  if (!r.changes) return res.status(404).json({ error: "이미 처리된 초대예요." });
+  res.json({ ok: true });
+});
+// 내가 받은 초대 (대기 중인 것만). 팀 이름·공모전·보낸 사람·직무·메시지 + 지금 수락할 수 있는지(full/done)
+app.get("/api/my/invites", requireUser, (req, res) => {
+  res.json(db.prepare(`SELECT i.*, p.name pname, p.ctitle, p.max, p.mem, p.done_at, IFNULL(u.name, ?) fname FROM invites i
+      JOIN posts p ON p.id=i.pid LEFT JOIN users u ON u.id=i.from_uid WHERE i.to_uid=? AND i.status='w' ORDER BY i.id DESC`).all(GONE, req.user.id)
+    .map(i => ({ id: i.id, pid: i.pid, team: i.pname, ctitle: i.ctitle, from: i.fname, role: i.role, msg: i.msg, at: i.created_at,
+      full: JSON.parse(i.mem).length >= i.max, done: !!i.done_at })));
+});
+// 초대 수락: 정원·완료 여부를 다시 확인한 뒤 팀원으로 합류 (팀채팅도 바로 열림)
+app.post("/api/invites/:id/accept", requireUser, (req, res) => {
+  const me = req.user, i = db.prepare("SELECT * FROM invites WHERE id=?").get(+req.params.id);
+  if (!i || i.to_uid !== me.id || i.status !== "w") return res.status(404).json({ error: "이미 처리됐거나 없는 초대예요." });
+  const p = findPost(i.pid), bad = msg => { db.prepare("UPDATE invites SET status='x', updated_at=? WHERE id=?").run(now(), i.id); return res.status(400).json({ error: msg }); };
+  if (!p || p.done_at) return bad("이 팀은 프로젝트가 끝났거나 없어져서 합류할 수 없어요.");
+  if (inTeam(p, me.id)) return bad("이미 이 팀의 팀원이에요.");
+  const mem = memOf(p);
+  if (mem.length >= p.max) return bad("팀 정원이 다 차서 합류할 수 없어요.");
+  mem.push({ uid: me.id, n: me.name, r: i.role });
+  db.prepare("UPDATE posts SET mem=? WHERE id=?").run(JSON.stringify(mem), p.id);
+  db.prepare("UPDATE apps SET st='x', updated_at=? WHERE pid=? AND uid=? AND st IN ('w','p','r')").run(now(), p.id, me.id); // 이 팀에 넣어 둔 지원서는 정리
+  db.prepare("INSERT INTO apps (pid,uid,uname,role,intro,share_prof,st,via,created_at,updated_at) VALUES (?,?,?,?, '팀장 초대로 합류', 1, 'a', 'invite', ?, ?)")
+    .run(p.id, me.id, me.name, i.role, now(), now());
+  db.prepare("UPDATE invites SET status='a', updated_at=? WHERE id=?").run(now(), i.id);
+  db.prepare("UPDATE invites SET status='x', updated_at=? WHERE pid=? AND to_uid=? AND status='w'").run(now(), p.id, me.id);
+  notify(i.from_uid, `${tn(p)} ${me.name}님이 초대를 수락해 ${i.role} 자리로 팀에 합류했어요.`, "#team"); // [공지·알림]
+  res.json({ ok: true, pid: p.id });
+});
+// 초대 거절
+app.post("/api/invites/:id/decline", requireUser, (req, res) => {
+  const i = db.prepare("SELECT * FROM invites WHERE id=?").get(+req.params.id);
+  if (!i || i.to_uid !== req.user.id || i.status !== "w") return res.status(404).json({ error: "이미 처리됐거나 없는 초대예요." });
+  db.prepare("UPDATE invites SET status='d', updated_at=? WHERE id=?").run(now(), i.id);
+  notify(i.from_uid, `${req.user.name}님이 ${tn(findPost(i.pid))} 팀 초대를 거절했어요.`, ""); // [공지·알림]
+  res.json({ ok: true });
+});
+
+// ===== [공모전 관리] 주요공모전 목록 · 관리자 등록 · 회원 등록 요청 =====
+const contestOut = c => ({ id: c.id, t: c.t, h: c.h || "", p: c.p || "", d: c.d || "", info: c.info || "", who: c.who || "",
+  prize: c.prize || "", sub: c.sub || "", url: c.url || "", roles: arr(c.roles) });
+// 공모전 목록: 누구나 (화면이 처음에 받아서 C에 넣음)
+app.get("/api/contests", (req, res) => res.json(db.prepare("SELECT * FROM contests ORDER BY id").all().map(contestOut)));
+// readContest(요청 내용) = 입력값 정리 + 검사. roles는 배열이나 "기획, 디자인" 글자 둘 다 받음
+function readContest(b) {
+  b = b || {};
+  const v = { t: str(b.t, 100), h: str(b.h, 50), p: str(b.p, 10), d: str(b.d, 10), info: str(b.info, 500), who: str(b.who, 100),
+    prize: str(b.prize, 200), sub: str(b.sub, 200), url: str(b.url, 300),
+    roles: [...new Set(textList(Array.isArray(b.roles) ? b.roles : String(b.roles || "").split(","), 20, 10))] };
+  if (!v.t || !v.d) return { error: "공모전 이름과 마감일은 꼭 입력해 주세요." };
+  if (!isDate(v.d) || (v.p && !isDate(v.p))) return { error: "날짜를 다시 골라 주세요." };
+  if (v.p && v.p > v.d) return { error: "접수 시작일이 마감일보다 늦어요." };
+  if (v.url && !isUrl(v.url)) return { error: "요강 링크는 https:// 로 시작해야 해요." };
+  if (!v.roles.length) return { error: "참여 가능 직군을 한 개 이상 적어 주세요. (쉼표로 구분)" };
+  return { v };
+}
+const CT_COLS = ["t", "h", "p", "d", "info", "who", "prize", "sub", "url"];
+// 관리자: 공모전 등록 (reqId가 있으면 그 등록 요청을 '등록함'으로 처리하고 요청한 회원에게 알림)
+app.post("/api/admin/contests", requireAdmin, (req, res) => {
+  const { v, error } = readContest(req.body);
+  if (error) return res.status(400).json({ error });
+  if (db.prepare("SELECT 1 FROM contests WHERE t=?").get(v.t)) return res.status(409).json({ error: "같은 이름의 공모전이 이미 있어요." });
+  const id = db.prepare(`INSERT INTO contests (${CT_COLS.join(",")},roles,created_at,updated_at) VALUES (${CT_COLS.map(() => "?").join(",")},?,?,?)`)
+    .run(...CT_COLS.map(k => v[k]), JSON.stringify(v.roles), now(), now()).lastInsertRowid;
+  const rq = req.body.reqId && db.prepare("SELECT * FROM contest_reqs WHERE id=? AND status='open'").get(+req.body.reqId);
+  if (rq) {
+    db.prepare("UPDATE contest_reqs SET status='done', contest_id=?, handled_at=? WHERE id=?").run(id, now(), rq.id);
+    notify(rq.uid, `요청하신 "${rq.title}" 공모전이 주요공모전에 등록됐어요.`, "#contest/" + id); // [공지·알림]
+  }
+  res.json({ ok: true, id });
+});
+// 관리자: 공모전 수정 (이름을 바꾸면 그 공모전으로 쓴 모집글들의 공모전 이름도 같이 바꿈 → 연결이 안 끊김)
+app.put("/api/admin/contests/:id", requireAdmin, (req, res) => {
+  const c = db.prepare("SELECT * FROM contests WHERE id=?").get(+req.params.id);
+  if (!c) return res.status(404).json({ error: "없는 공모전이에요." });
+  const { v, error } = readContest(req.body);
+  if (error) return res.status(400).json({ error });
+  if (db.prepare("SELECT 1 FROM contests WHERE t=? AND id!=?").get(v.t, c.id)) return res.status(409).json({ error: "같은 이름의 공모전이 이미 있어요." });
+  db.prepare(`UPDATE contests SET ${CT_COLS.map(k => k + "=?").join(",")}, roles=?, updated_at=? WHERE id=?`)
+    .run(...CT_COLS.map(k => v[k]), JSON.stringify(v.roles), now(), c.id);
+  if (v.t !== c.t) db.prepare("UPDATE posts SET ctitle=? WHERE ctitle=?").run(v.t, c.t);
+  res.json({ ok: true });
+});
+// 관리자: 공모전 삭제 (그 공모전으로 쓴 모집글은 남고, '직접 입력한 공모전'처럼 이름만 보임)
+app.delete("/api/admin/contests/:id", requireAdmin, (req, res) => {
+  if (!db.prepare("DELETE FROM contests WHERE id=?").run(+req.params.id).changes) return res.status(404).json({ error: "없는 공모전이에요." });
+  res.json({ ok: true });
+});
+// 회원: 공모전 등록 요청 {title, url, note(100자)} — 처리 대기 중인 요청은 한 사람당 5개까지
+app.post("/api/contest-reqs", requireUser, (req, res) => {
+  const b = req.body || {}, title = str(b.title, 100), url = str(b.url, 300), note = str(b.note, 100), me = req.user.id;
+  if (!title) return res.status(400).json({ error: "공모전 이름을 적어 주세요." });
+  if (!isUrl(url)) return res.status(400).json({ error: "공모전 공고 링크(https://…)를 넣어 주세요." });
+  if (db.prepare("SELECT 1 FROM contests WHERE t=?").get(title)) return res.status(409).json({ error: "이미 주요공모전에 있는 공모전이에요." });
+  if (db.prepare("SELECT 1 FROM contest_reqs WHERE uid=? AND title=? AND status='open'").get(me, title)) return res.status(409).json({ error: "이미 요청한 공모전이에요. 관리자가 확인 중이에요." });
+  if (db.prepare("SELECT COUNT(*) n FROM contest_reqs WHERE uid=? AND status='open'").get(me).n >= 5) return res.status(429).json({ error: "처리를 기다리는 요청이 5개 있어요. 처리된 뒤에 다시 요청해 주세요." });
+  db.prepare("INSERT INTO contest_reqs (uid,title,url,note,created_at) VALUES (?,?,?,?,?)").run(me, title, url, note, now());
+  res.json({ ok: true });
+});
+// 회원: 내가 보낸 요청 최근 10개
+app.get("/api/my/contest-reqs", requireUser, (req, res) => res.json(db.prepare("SELECT id,title,url,status,admin_note,contest_id,created_at FROM contest_reqs WHERE uid=? ORDER BY id DESC LIMIT 10").all(req.user.id)));
+// 관리자: 등록 요청 목록 (접수 먼저)
+app.get("/api/admin/contest-reqs", requireAdmin, (req, res) => res.json(db.prepare(`SELECT r.*, IFNULL(u.name, ?) uname FROM contest_reqs r
+  LEFT JOIN users u ON u.id=r.uid ORDER BY CASE r.status WHEN 'open' THEN 0 ELSE 1 END, r.id DESC LIMIT 100`).all(GONE)));
+// 관리자: 등록 요청 반려 {note 사유 (요청한 회원에게 보임)}
+app.post("/api/admin/contest-reqs/:id/reject", requireAdmin, (req, res) => {
+  const rq = db.prepare("SELECT * FROM contest_reqs WHERE id=? AND status='open'").get(+req.params.id), note = str((req.body || {}).note, 100);
+  if (!rq) return res.status(404).json({ error: "이미 처리된 요청이에요." });
+  db.prepare("UPDATE contest_reqs SET status='rejected', admin_note=?, handled_at=? WHERE id=?").run(note || null, now(), rq.id);
+  notify(rq.uid, `요청하신 "${rq.title}" 공모전 등록 요청이 반려됐어요.${note ? " (사유: " + note + ")" : ""}`, ""); // [공지·알림]
+  res.json({ ok: true });
+});
+
+// ===== [대시보드] 마이페이지 대시보드 데이터 =====
+// roles 내가 팀원이었던(진행 중 + 완료) 팀에서 맡은 역할별 팀 수 · apps 지원 결과 · upcoming 앞으로 14일 동안의 할 일·일정·공모전 마감
+const NOT_JOB = ["팀장", "팀원"]; // 도넛에 안 넣는 역할 이름 (모집 직무가 아님)
+app.get("/api/me/dashboard", requireUser, (req, res) => {
+  const me = req.user.id, today = ymd(now()), until = ymd(daysLater(14));
+  const mine = db.prepare("SELECT * FROM posts").all().filter(p => memOf(p).some(m => m.uid === me));
+  const roles = {};
+  // 모집 직무로 맡은 역할만 셈 (팀장 · 팀원 같은 자리 이름이나 빈 값은 빼기)
+  for (const p of mine) { const r = String(memOf(p).find(m => m.uid === me).r || "").trim(); if (r && !NOT_JOB.includes(r)) roles[r] = (roles[r] || 0) + 1; }
+  const ap = db.prepare("SELECT st, via FROM apps WHERE uid=?").all(me), sent = ap.filter(a => a.via !== "invite");
+  const apps = { total: sent.length, wait: 0, acc: 0, rej: 0, cancel: 0, invited: ap.length - sent.length };
+  for (const a of sent) {
+    if (a.st === "w") apps.wait++;
+    else if (["p", "a", "k"].includes(a.st)) apps.acc++;
+    else if (["r", "rc"].includes(a.st)) apps.rej++;
+    else apps.cancel++;
+  }
+  apps.rate = apps.acc + apps.rej ? Math.round(apps.acc / (apps.acc + apps.rej) * 100) : null; // 결과가 나온 지원 중 합격 비율 (없으면 null)
+  const upcoming = [];
+  for (const p of mine.filter(p => !p.done_at)) {
+    for (const e of db.prepare("SELECT * FROM team_ev WHERE pid=? AND d>=? AND d<=? AND NOT (todo=1 AND done=1)").all(p.id, today, until))
+      upcoming.push({ d: e.d, t: e.title, team: p.name, pid: p.id, k: e.todo ? "todo" : "ev" });
+    const c = db.prepare("SELECT * FROM contests WHERE t=?").get(p.ctitle);
+    if (c && c.d >= today && c.d <= until) upcoming.push({ d: c.d, t: c.t + " 마감", team: p.name, pid: p.id, cid: c.id, k: "deadline" });
+  }
+  upcoming.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+  res.json({ roles: Object.entries(roles).map(([r, n]) => ({ r, n })).sort((a, b) => b.n - a.n),
+    teams: mine.length, done: mine.filter(p => p.done_at).length, apps, upcoming: upcoming.slice(0, 12), today });
+});
+
 // ===== 관리자: 회원 =====
-const setChat = (uid, st, reason = null) => db.prepare("UPDATE users SET chat_status=?, chat_reason=? WHERE id=?").run(st, st === "ok" ? null : reason, uid);
+const setChat =(uid, st, reason = null) => db.prepare("UPDATE users SET chat_status=?, chat_reason=? WHERE id=?").run(st, st === "ok" ? null : reason, uid);
 // 목록 + 검색 (q: ID·이름·이메일 일부, status: 상태)
 app.get("/api/admin/users", requireAdmin, (req, res) => {
   sweep();
@@ -1167,27 +1439,32 @@ function msgTarget(r) {
     status: u ? u.status : null, chat: chatState(s.pid, u), gone: !u,
     context: around.map(m => ({ id: m.id, w: m.uname, t: m.text, at: m.created_at, hit: m.id === id })) };
 }
-// 채팅 신고 처리: 신고가 일어난 그 팀채팅에서만 채팅 권한을 돌려주거나(신고 반려) 영구 박탈(처리 완료)
+// [채팅 신고] 관리자가 신고를 확인한 뒤 결정 (신고가 일어난 그 팀채팅에만 적용)
+//   restore = 문제 없음 (신고 반려, 걸려 있던 제한도 풂) · suspend = days일 동안 채팅 정지 · ban = 영구 박탈 (둘 다 처리 완료)
 // 같은 팀에서 같은 회원에 대한 다른 접수 건도 함께 처리
 app.post("/api/admin/reports/:id/chat", requireAdmin, (req, res) => {
-  const r = db.prepare("SELECT * FROM reports WHERE id=? AND ttype='msg'").get(+req.params.id), { action, note } = req.body || {};
+  const r = db.prepare("SELECT * FROM reports WHERE id=? AND ttype='msg'").get(+req.params.id), { action, note, days } = req.body || {};
   if (!r) return res.status(404).json({ error: "없는 채팅 신고예요." });
   const s = JSON.parse(r.snap || "{}"), u = s.uid && findUser(s.uid);
   if (!u) return res.status(404).json({ error: "신고 대상 회원을 찾을 수 없어요." });
   if (u.role === "admin") return res.status(403).json({ error: "관리자 계정은 바꿀 수 없어요." });
-  if (!["restore", "ban"].includes(action)) return res.status(400).json({ error: "알 수 없는 작업이에요." });
-  const memo = String(note || "").trim() || (action === "ban" ? "이 팀채팅에서 채팅 권한 영구 박탈" : "문제 없음 · 채팅 권한 복구");
-  if (action === "ban") db.prepare("INSERT OR REPLACE INTO team_chat_block (pid,uid,status,reason,created_at) VALUES (?,?,'banned',?,?)").run(s.pid, u.id, memo, now());
+  if (!["restore", "suspend", "ban"].includes(action)) return res.status(400).json({ error: "알 수 없는 작업이에요." });
+  if (action === "suspend" && !SUSPEND_DAYS.includes(+days)) return res.status(400).json({ error: "정지 기간을 골라 주세요." });
+  const memo = String(note || "").trim() || (action === "ban" ? "이 팀채팅에서 채팅 권한 영구 박탈" : action === "suspend" ? `이 팀채팅에서 ${+days}일 채팅 정지` : "문제 없음");
+  if (action === "ban") db.prepare("INSERT OR REPLACE INTO team_chat_block (pid,uid,status,reason,until,created_at) VALUES (?,?,'banned',?,NULL,?)").run(s.pid, u.id, memo, now());
+  else if (action === "suspend") db.prepare("INSERT OR REPLACE INTO team_chat_block (pid,uid,status,reason,until,created_at) VALUES (?,?,'suspended',?,?,?)").run(s.pid, u.id, memo, daysLater(+days), now());
   else db.prepare("DELETE FROM team_chat_block WHERE pid=? AND uid=?").run(s.pid, u.id);
   const open = db.prepare("SELECT id, snap FROM reports WHERE ttype='msg' AND status='open'").all()
     .filter(x => { const y = JSON.parse(x.snap || "{}"); return x.id === r.id || (y.uid === u.id && y.pid === s.pid); });
+  const done = action !== "restore";
   for (const x of open) db.prepare("UPDATE reports SET status=?, note=?, handled_at=? WHERE id=?")
-    .run(action === "ban" ? "done" : "rejected", x.id === r.id ? memo : memo + " (같은 팀·같은 회원에 대한 결정으로 함께 처리)", now(), x.id);
-  // [공지·알림] 신고된 회원과 신고한 회원들에게 결과 알림
-  notify(u.id, action === "ban" ? "[" + (s.team || "팀") + "] 팀채팅 신고가 확인되어 이 팀의 채팅 권한이 영구 박탈됐어요. (사유: " + memo + ")"
-    : "[" + (s.team || "팀") + "] 팀채팅 신고가 문제없음으로 처리되어 다시 채팅할 수 있어요.", "#team");
+    .run(done ? "done" : "rejected", x.id === r.id ? memo : memo + " (같은 팀·같은 회원에 대한 결정으로 함께 처리)", now(), x.id);
+  // [공지·알림] 신고된 회원에게는 정지했을 때만 알림 (문제 없음이면 신고 사실 자체를 알리지 않음) · 신고한 회원들에게 결과 알림
+  const team = "[" + (s.team || "팀") + "]";
+  if (action === "ban") notify(u.id, team + " 팀채팅 신고가 확인되어 이 팀의 채팅 권한이 영구 박탈됐어요. (사유: " + memo + ")", "#team");
+  if (action === "suspend") notify(u.id, team + ` 팀채팅 신고가 확인되어 이 팀에서 ${+days}일 동안 채팅이 정지됐어요. (사유: ${memo})`, "#team");
   for (const rep of new Set(open.map(x => db.prepare("SELECT reporter FROM reports WHERE id=?").get(x.id).reporter)))
-    notify(rep, "신고하신 채팅 메시지가 " + (action === "ban" ? "처리 완료" : "반려") + "됐어요.", "");
+    notify(rep, "신고하신 채팅 메시지가 " + (done ? "처리 완료" : "반려") + "됐어요.", "");
   res.json({ ok: true, handled: open.length });
 });
 // 신고 목록 (status로 걸러 보기)
