@@ -1027,3 +1027,148 @@ button.rl.rb:hover:not(:disabled) {
 .lg i {
   font-style:normal;
 }
+
+/* ===== [공지·알림] 메뉴 오른쪽 📢 🔔 아이콘 · 홈 공지 줄 · 공지/알림 창 (notice.js) ===== */
+.hdi {
+  display:flex;
+  gap:2px;
+  flex:none;
+}
+.hi {
+  position:relative;
+  background:none;
+  border:0;
+  border-radius:50%;
+  padding:8px;
+  font-size:21px;
+  line-height:1;
+  cursor:pointer;
+}
+.hi:hover,
+.hi:focus-visible {
+  background:var(--soft);
+}
+/* 안 읽은 알림 개수 (빨간 동그라미) */
+.hi .dot {
+  position:absolute;
+  top:1px;
+  right:-1px;
+  min-width:17px;
+  height:17px;
+  padding:0 4px;
+  box-sizing:border-box;
+  border-radius:9px;
+  background:var(--red);
+  color:#fff;
+  font-size:10px;
+  font-style:normal;
+  font-weight:700;
+  line-height:17px;
+  text-align:center;
+}
+/* 홈 맨 위 최신 공지 한 줄 */
+.ntb {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  margin:12px 0;
+  padding:10px 14px;
+  border:0;
+  border-radius:8px;
+  background:var(--soft);
+  color:var(--ink);
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+}
+.ntb b {
+  color:var(--red);
+  white-space:nowrap;
+}
+.ntb span:first-of-type {
+  flex:1;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+/* 공지 목록 창: 누르면 내용이 펼쳐짐 */
+.annl {
+  max-height:60vh;
+  overflow:auto;
+  border-top:1px solid var(--line);
+}
+.annl details {
+  border-bottom:1px solid var(--line);
+  padding:10px 2px;
+}
+.annl summary {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  cursor:pointer;
+}
+.annl summary b {
+  flex:1;
+}
+.annl p {
+  margin:8px 0 2px;
+  white-space:pre-wrap;
+  line-height:1.6;
+}
+.annl .pin {
+  padding:1px 6px;
+  border-radius:4px;
+  background:var(--red);
+  color:#fff;
+  font-size:11px;
+  font-weight:700;
+}
+/* 알림 목록 창: 안 읽은 알림(.new)은 진하게 + 왼쪽 빨간 점 */
+.nfl {
+  max-height:60vh;
+  overflow:auto;
+  border-top:1px solid var(--line);
+}
+.nfi {
+  position:relative;
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  width:100%;
+  padding:12px 4px 12px 20px;
+  border:0;
+  border-bottom:1px solid var(--line);
+  background:none;
+  color:var(--mute);
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+}
+.nfi:hover {
+  background:var(--soft);
+}
+.nfi.new {
+  color:var(--ink);
+  font-weight:500;
+}
+.nfi.new::before {
+  content:"";
+  position:absolute;
+  left:6px;
+  top:20px;
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:var(--red);
+}
+.nfi .m {
+  flex:none;
+  font-size:12px;
+}
+@media(max-width:700px) {
+  .hi {
+    padding:6px;
+    font-size:18px;
+  }
+}

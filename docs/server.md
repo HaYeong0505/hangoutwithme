@@ -46,6 +46,8 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | `reports` | 신고: 종류(post · user · msg) · 대상 · 신고자 · 사유 · 상태 · 처리 메모 |
 | `profiles` | 마이페이지 프로필 (소속 + 목록들 JSON + 사진 파일 이름 `photo`) |
 | `reviews` | 후기: 프로젝트 · 쓴 사람 · 받은 사람 · 별점(1~5) · 내용. 같은 프로젝트에서 같은 사람에게 1개만 |
+| `notices` | 사이트 공지사항: 제목 · 내용 · 고정(`pin`) · 쓴 관리자 · 쓴/고친 시각 |
+| `notis` | 회원별 알림: 받는 사람 · 글자 · 누르면 갈 주소(`link`) · 읽음(`seen`). 한 사람당 최근 100개 |
 | `team_nt` · `team_msgs` · `team_msg_ck` · `team_lib` · `team_vt` · `team_vt_pick` · `team_ev` · `team_av` | 팀채팅: 공지 · 채팅 · 확인 체크 · 자료 · 투표 · 투표 선택 · 일정 · 시간 조율 |
 | `team_editors` · `team_chat_block` | 수정 권한 받은 팀원 · 팀별 채팅 제한 |
 | `files` | 팀채팅 업로드 파일 정보 (실제 파일은 `uploads/` 폴더. 프로필 사진도 같은 폴더) |
@@ -95,6 +97,9 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | `canReceive(아이디)` | 후기를 받을 수 있는 회원인지 (탈퇴 · 파기 · 예시 팀원은 ✗) |
 | `ymd(시각)` | 한국 날짜 `"2026-12-01"` |
 | `str` · `isDate` · `isUrl` · `textList` | 입력값 정리 · 검사 |
+| `notify(아이디, 글자, 주소)` ⭐ | 알림 하나 만들기. 예시 팀원 · 탈퇴 · 파기 회원은 건너뜀. 언제 쓰는지는 [notice.md](notice.md) |
+| `tn(모집글)` | 알림에 쓰는 팀 이름 `"[밤산책 필름]"` |
+| `noticeOut` · `readNotice` | 공지 → 화면 모양 / 공지 쓰기 값 정리 (제목 100자 · 내용 2000자) |
 
 ---
 
@@ -139,6 +144,17 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | `DELETE /api/reviews/:pid/:to` | 쓴 사람 | 내가 남긴 후기 삭제 |
 | `GET /api/report-reasons` | 누구나 | 신고 사유 목록 |
 | `POST /api/reports` | 로그인 | 모집글/회원 신고 |
+
+### 공지 · 알림 ([notice.md](notice.md))
+| 요청 | 누가 | 하는 일 |
+|---|---|---|
+| `GET /api/notices` | 누구나 | 공지 목록 (고정 먼저, 최신 순 50개) |
+| `POST /api/admin/notices` | 관리자 | 공지 쓰기 `{title, body, pin}` |
+| `PUT /api/admin/notices/:id` | 관리자 | 공지 고치기 |
+| `DELETE /api/admin/notices/:id` | 관리자 | 공지 지우기 |
+| `GET /api/notis` | 로그인 | 내 알림 최근 50개 + 안 읽은 개수 `{list, unread}` |
+| `POST /api/notis/:id/read` | 로그인 | 알림 하나 읽음 (내 것만) |
+| `POST /api/notis/read-all` | 로그인 | 모두 읽음 |
 
 ### 팀채팅 (`:pid` = 모집글 번호, 전부 팀원만)
 | 요청 | 하는 일 |

@@ -12,6 +12,8 @@
 |---|---|---|
 | `#auth` | `render()` | 맨 위 줄: 로그인 · 회원가입 / OO님 · 로그아웃 |
 | `#menu` | `render()` | 메뉴 (게시판 · 주요공모전 · 팀채팅 · 마이페이지 · 관리자) |
+| `#hdi` | `hdDraw()` | 메뉴 오른쪽 📢 공지 · 🔔 알림 아이콘 |
+| `#ntbar` | `hdDraw()` | 홈에서만: 메뉴 아래 최신 공지 한 줄 |
 | `#app` ⭐ | `render()` → `p…()` 함수 | 본문. 주소마다 바뀜 |
 | `footer` | (고정 글자) | 맨 아래 안내 |
 | `#md` · `#bx` | `openM()` | 팝업 창 |
@@ -24,6 +26,7 @@
 <script src="js/page-board.js"></script> <!-- 3. 화면들 -->
 …
 <script src="js/page-home.js"></script>  <!--    홈: page-board.js보다 뒤 (예전 pHome 덮어씀) -->
+<script src="js/notice.js"></script>     <!--    📢 공지 · 🔔 알림 -->
 <script src="js/actions.js"></script>    <!-- 4. 버튼 동작 -->
 <script src="js/main.js"></script>       <!-- 5. 시작 (render 실행) — 꼭 마지막 -->
 ```

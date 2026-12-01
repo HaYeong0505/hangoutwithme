@@ -119,7 +119,6 @@ db.exec(`CREATE TABLE IF NOT EXISTS reports (
 addCol("reports", "snap", "TEXT");
 addCol("posts", "descr", "TEXT DEFAULT ''");           // [게시판] 팀 설명 (모집글 상세에 보임)
 addCol("apps", "share_prof", "INTEGER DEFAULT 1");     // [게시판] 지원할 때 '내 프로필도 함께 보내기'를 골랐는지 // 채팅 신고: 신고 당시 메시지 사본(JSON) — 나중에 메시지가 지워져도 관리자가 확인할 수 있게
-addCol("profiles", "photo", "TEXT");                  // [마이페이지] 프로필 사진 파일 이름 (uploads 폴더 안, 예: "3fa9….jpg")
 addCol("posts", "done_at", "TEXT");                    // [마이페이지] 팀장이 '프로젝트 완료'를 누른 시각 (NULL이면 진행 중)
 // [마이페이지] reviews 표 = 완료된 프로젝트에서 팀원끼리 남기는 후기 (같은 팀에서 같은 사람에게는 1개만)
 db.exec(`CREATE TABLE IF NOT EXISTS reviews (
@@ -127,6 +126,16 @@ db.exec(`CREATE TABLE IF NOT EXISTS reviews (
   pid INTEGER, from_uid TEXT, to_uid TEXT, stars INTEGER, body TEXT, created_at TEXT,
   UNIQUE(pid, from_uid, to_uid)
 )`);
+
+// [공지·알림] notices 표 = 사이트 공지사항 (관리자가 씀, pin=1이면 맨 위 고정)
+//            notis 표 = 회원별 알림 (seen=1이면 읽음, link = 누르면 갈 화면 주소 예: "#mypage")
+db.exec(`CREATE TABLE IF NOT EXISTS notices (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, body TEXT, pin INTEGER DEFAULT 0, uid TEXT, created_at TEXT, updated_at TEXT
+)`);
+db.exec(`CREATE TABLE IF NOT EXISTS notis (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, text TEXT, link TEXT, seen INTEGER DEFAULT 0, created_at TEXT
+)`);
+db.exec("CREATE INDEX IF NOT EXISTS notis_uid ON notis (uid, id)");
 
 // ----- 팀채팅 (모집글 id = 팀 id) -----
 db.exec(`CREATE TABLE IF NOT EXISTS files (
@@ -172,6 +181,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS profiles (      -- [마이페이지] 개인 
   pf TEXT DEFAULT '[]',                 -- 포폴: [{"t":"제목","u":"https://..."}]
   updated_at TEXT
 )`);
+addCol("profiles", "photo", "TEXT");                  // [마이페이지] 프로필 사진 파일 이름 (uploads 폴더 안, 예: "3fa9….jpg") (profiles 표를 만든 다음에 있어야 함)
 
 // 이전 버전에서 신고로 '전체 채팅'이 정지된 회원은 신고가 일어난 팀에만 정지를 남기고 전체 정지는 풂
 for (const u of db.prepare("SELECT id FROM users WHERE chat_status='muted'").all()) {
@@ -211,6 +221,7 @@ function purgeUser(id) {
   const ph = db.prepare("SELECT photo FROM profiles WHERE uid=?").get(id); // [마이페이지] 프로필 사진 파일도 파기
   if (ph && ph.photo) fs.rm(path.join(UPLOAD_DIR, ph.photo), { force: true }, () => {});
   db.prepare("DELETE FROM profiles WHERE uid=?").run(id); // [마이페이지] 프로필도 파기
+  db.prepare("DELETE FROM notis WHERE uid=?").run(id); // [공지·알림] 알림도 파기
   db.prepare("UPDATE team_msgs SET uname=? WHERE uid=?").run(GONE, id);
   db.prepare("UPDATE team_nt SET uname=? WHERE uid=?").run(GONE, id);
   for (const p of db.prepare("SELECT id, mem FROM posts").all()) {
@@ -425,6 +436,10 @@ app.delete("/api/posts/:id", requireUser, (req, res) => {
   const p = findPost(+req.params.id);
   if (!p || p.owner !== req.user.id) return res.status(404).json({ error: "삭제할 수 있는 모집글이 아니에요." });
   if (p.done_at) return res.status(400).json({ error: "완료된 프로젝트는 팀원들의 후기가 걸려 있어서 삭제할 수 없어요." }); // [마이페이지]
+  // [공지·알림] 대기·합격 전 지원자와 팀원에게 알림
+  const told = new Set([...db.prepare("SELECT uid FROM apps WHERE pid=? AND st IN ('w','p')").all(p.id).map(x => x.uid), ...JSON.parse(p.mem).map(m => m.uid)]);
+  told.delete(p.owner);
+  for (const uid of told) notify(uid, tn(p) + " 모집글을 팀장이 삭제했어요. 지원과 팀채팅도 함께 정리됐어요.", "#board");
   db.prepare("DELETE FROM apps WHERE pid=?").run(p.id);
   deleteTeamData(p.id); // 팀채팅 내용과 첨부 파일도 함께 지움
   db.prepare("DELETE FROM posts WHERE id=?").run(p.id);
@@ -460,6 +475,7 @@ app.post("/api/posts/:id/apply", requireUser, (req, res) => {
   if (intro.length < 10 || intro.length > 500) return res.status(400).json({ error: "자기소개서는 10자 이상 500자 이하로 작성해 주세요." });
   db.prepare("INSERT INTO apps (pid,uid,uname,role,intro,share_prof,st,created_at,updated_at) VALUES (?,?,?,?,?,?, 'w',?,?)")
     .run(p.id, req.user.id, req.user.name, role, intro, req.body.share === false ? 0 : 1, now(), now());
+  notify(p.owner, tn(p) + " 팀에 " + req.user.name + "님이 " + role + " 직무로 지원했어요. 신청서를 확인해 주세요.", "#mypage"); // [공지·알림]
   res.json({ ok: true });
 });
 // [게시판] 지원 취소: 팀장이 아직 결정하지 않은(대기 중) 내 지원만 취소할 수 있음
@@ -485,6 +501,8 @@ app.post("/api/apps/:id/decide", requireUser, (req, res) => {
   const a = findApp(+req.params.id), p = a && findPost(a.pid);
   if (!a || !p || p.owner !== req.user.id || a.st !== "w") return res.status(404).json({ error: "처리할 수 있는 신청서가 아니에요." });
   db.prepare("UPDATE apps SET st=?, updated_at=? WHERE id=?").run(req.body && req.body.ok ? "p" : "r", now(), a.id);
+  notify(a.uid, req.body && req.body.ok ? tn(p) + " 팀에 합격했어요! 마이페이지에서 결과를 확인하고 팀에 합류해 주세요."
+    : tn(p) + " 팀 지원 결과가 나왔어요. 아쉽게도 이번에는 함께하지 못하게 됐어요.", "#mypage"); // [공지·알림]
   res.json({ ok: true });
 });
 // 지원자가 결과 확인: 합격이면 팀에 합류, 불합격이면 확인 처리
@@ -497,12 +515,14 @@ app.post("/api/apps/:id/confirm", requireUser, (req, res) => {
   mem.push({ uid: a.uid, n: a.uname, r: a.role });
   db.prepare("UPDATE posts SET mem=? WHERE id=?").run(JSON.stringify(mem), p.id);
   db.prepare("UPDATE apps SET st='a', updated_at=? WHERE id=?").run(now(), a.id);
+  notify(p.owner, a.uname + "님이 합격을 확인하고 " + tn(p) + " 팀에 합류했어요.", "#team"); // [공지·알림]
   res.json({ ok: true, joined: true });
 });
 // 합격했지만 참여하지 않기
 app.post("/api/apps/:id/skip", requireUser, (req, res) => {
   const a = findApp(+req.params.id);
   if (!a || a.uid !== req.user.id || a.st !== "p") return res.status(404).json({ error: "불참여할 수 있는 지원이 아니에요." });
+  const sp = findPost(a.pid); if (sp) notify(sp.owner, a.uname + "님이 " + tn(sp) + " 팀 합격 후 불참여를 선택했어요.", "#mypage"); // [공지·알림]
   db.prepare("UPDATE apps SET st='x', updated_at=? WHERE id=?").run(now(), a.id);
   res.json({ ok: true });
 });
@@ -620,12 +640,69 @@ app.post("/api/reviews", requireUser, (req, res) => {
   if (!t) return res.status(400).json({ error: "후기 내용을 입력해 주세요." });
   const r = db.prepare("INSERT OR IGNORE INTO reviews (pid,from_uid,to_uid,stars,body,created_at) VALUES (?,?,?,?,?,?)").run(p.id, me, to, s, t, now());
   if (!r.changes) return res.status(409).json({ error: "이미 이 팀원에게 후기를 남겼어요." });
+  notify(to, tn(p) + " 프로젝트 팀원이 나에게 후기를 남겼어요. (★" + s + ")", "#mypage"); // [공지·알림]
   res.json({ ok: true });
 });
 // 내가 남긴 후기 삭제
 app.delete("/api/reviews/:pid/:to", requireUser, (req, res) => {
   const r = db.prepare("DELETE FROM reviews WHERE pid=? AND from_uid=? AND to_uid=?").run(+req.params.pid, req.user.id, String(req.params.to));
   if (!r.changes) return res.status(404).json({ error: "삭제할 후기가 없어요." });
+  res.json({ ok: true });
+});
+
+// ===== [공지·알림] 사이트 공지사항(📢) · 내 알림함(🔔) =====
+// notify(받는 사람 ID, 글자, 누르면 갈 주소) = 알림 하나 만들기. 예시 팀원(ID 없음)·탈퇴·파기된 회원은 건너뜀. 한 사람당 최근 100개만 보관
+function notify(uid, text, link = "") {
+  const u = uid && findUser(uid);
+  if (!u || ["withdrawn", "purged"].includes(u.status)) return;
+  db.prepare("INSERT INTO notis (uid,text,link,created_at) VALUES (?,?,?,?)").run(u.id, String(text).slice(0, 300), link, now());
+  db.prepare("DELETE FROM notis WHERE uid=? AND id NOT IN (SELECT id FROM notis WHERE uid=? ORDER BY id DESC LIMIT 100)").run(u.id, u.id);
+}
+// tn(모집글) = 알림에 쓰는 팀 이름. 예: "[밤산책 필름]"
+const tn = p => "[" + (p ? p.name : "삭제된 팀") + "]";
+
+// 공지 목록: 누구나 (로그인 안 해도). 고정 먼저, 그다음 최신 순 50개. ed = 고친 시각 (안 고쳤으면 "")
+const noticeOut = n => ({ id: n.id, title: n.title, body: n.body, pin: !!n.pin, at: n.created_at, ed: n.updated_at !== n.created_at ? n.updated_at : "" });
+app.get("/api/notices", (req, res) => res.json(db.prepare("SELECT * FROM notices ORDER BY pin DESC, id DESC LIMIT 50").all().map(noticeOut)));
+// readNotice(요청 내용) = 제목 100자 · 내용 2000자 · 고정 여부로 정리
+const readNotice = b => ({ title: str((b || {}).title, 100), body: str((b || {}).body, 2000), pin: (b || {}).pin ? 1 : 0 });
+// 관리자: 공지 쓰기 {title, body, pin} / 고치기 / 지우기
+app.post("/api/admin/notices", requireAdmin, (req, res) => {
+  const n = readNotice(req.body);
+  if (!n.title || !n.body) return res.status(400).json({ error: "제목과 내용을 입력해 주세요." });
+  const t = now();
+  db.prepare("INSERT INTO notices (title,body,pin,uid,created_at,updated_at) VALUES (?,?,?,?,?,?)").run(n.title, n.body, n.pin, req.user.id, t, t);
+  res.json({ ok: true });
+});
+app.put("/api/admin/notices/:id", requireAdmin, (req, res) => {
+  const n = readNotice(req.body);
+  if (!n.title || !n.body) return res.status(400).json({ error: "제목과 내용을 입력해 주세요." });
+  const r = db.prepare("UPDATE notices SET title=?, body=?, pin=?, updated_at=? WHERE id=?").run(n.title, n.body, n.pin, now(), +req.params.id);
+  if (!r.changes) return res.status(404).json({ error: "없는 공지예요." });
+  res.json({ ok: true });
+});
+app.delete("/api/admin/notices/:id", requireAdmin, (req, res) => {
+  if (!db.prepare("DELETE FROM notices WHERE id=?").run(+req.params.id).changes) return res.status(404).json({ error: "없는 공지예요." });
+  res.json({ ok: true });
+});
+
+// 내 알림: 최근 50개 + 안 읽은 개수 → {list: [{id, t 글자, l 갈 주소, r 읽었는지, at 시각}], unread}
+app.get("/api/notis", requireUser, (req, res) => {
+  const me = req.user.id;
+  res.json({
+    list: db.prepare("SELECT * FROM notis WHERE uid=? ORDER BY id DESC LIMIT 50").all(me)
+      .map(x => ({ id: x.id, t: x.text, l: x.link || "", r: !!x.seen, at: x.created_at })),
+    unread: db.prepare("SELECT COUNT(*) n FROM notis WHERE uid=? AND seen=0").get(me).n,
+  });
+});
+// 모두 읽음 / 하나 읽음 (내 알림만)
+app.post("/api/notis/read-all", requireUser, (req, res) => {
+  db.prepare("UPDATE notis SET seen=1 WHERE uid=? AND seen=0").run(req.user.id);
+  res.json({ ok: true });
+});
+app.post("/api/notis/:id/read", requireUser, (req, res) => {
+  if (!db.prepare("UPDATE notis SET seen=1 WHERE id=? AND uid=?").run(+req.params.id, req.user.id).changes)
+    return res.status(404).json({ error: "없는 알림이에요." });
   res.json({ ok: true });
 });
 
@@ -806,9 +883,11 @@ app.post("/api/teams/:pid/msgs/:id/report", requireMember, (req, res) => {
     .run(String(m.id), req.user.id, "채팅 신고", detail, snap, now());
   const target = findUser(m.uid);
   // 이 팀채팅에서만 채팅을 막음 (관리자 계정, 이미 영구 박탈된 경우는 그대로)
-  if (target && target.role !== "admin")
-    db.prepare("INSERT OR IGNORE INTO team_chat_block (pid,uid,status,reason,created_at) VALUES (?,?,'muted',?,?)")
+  if (target && target.role !== "admin") {
+    const blk = db.prepare("INSERT OR IGNORE INTO team_chat_block (pid,uid,status,reason,created_at) VALUES (?,?,'muted',?,?)")
       .run(req.team.id, target.id, "채팅 신고 접수 (관리자 확인 대기)", now());
+    if (blk.changes) notify(target.id, tn(req.team) + " 팀채팅에서 내 메시지가 신고되어, 관리자가 확인할 때까지 이 팀에서 채팅할 수 없어요.", "#team"); // [공지·알림] 새로 제한됐을 때만
+  }
   res.json({ ok: true });
 });
 
@@ -936,6 +1015,7 @@ app.post("/api/teams/:pid/members/:uid/kick", requireMember, (req, res) => {
   db.prepare("DELETE FROM team_editors WHERE pid=? AND uid=?").run(req.team.id, t.uid);
   db.prepare("DELETE FROM team_av WHERE pid=? AND uid=?").run(req.team.id, t.uid);
   db.prepare("DELETE FROM team_chat_block WHERE pid=? AND uid=?").run(req.team.id, t.uid);
+  notify(t.uid, tn(req.team) + " 팀에서 팀장이 나를 내보냈어요. 이 팀채팅에는 더 이상 들어갈 수 없어요.", "#board"); // [공지·알림]
   res.json({ ok: true });
 });
 
@@ -946,7 +1026,10 @@ app.post("/api/teams/:pid/done", requireMember, (req, res) => {
   if (p.done_at) return res.status(400).json({ error: "이미 완료된 프로젝트예요." });
   if (JSON.parse(p.mem).length < 2) return res.status(400).json({ error: "팀원이 있어야 프로젝트를 완료할 수 있어요." });
   db.prepare("UPDATE posts SET done_at=?, status='closed' WHERE id=?").run(now(), p.id);
+  const pend = db.prepare("SELECT uid FROM apps WHERE pid=? AND st IN ('w','p')").all(p.id); // [공지·알림] 취소될 지원자
   db.prepare("UPDATE apps SET st='x', updated_at=? WHERE pid=? AND st IN ('w','p')").run(now(), p.id);
+  for (const m of JSON.parse(p.mem)) if (m.uid !== p.owner) notify(m.uid, tn(p) + " 프로젝트가 완료됐어요! 함께한 팀원들에게 후기를 남겨 보세요.", "#mypage"); // [공지·알림]
+  for (const x of pend) notify(x.uid, tn(p) + " 팀이 프로젝트를 마쳐서 지원이 취소됐어요.", "#board");
   res.json({ ok: true });
 });
 
@@ -1005,6 +1088,14 @@ app.post("/api/admin/users/:id/action", requireAdmin, (req, res) => {
       setChat(t.id, "banned", why || "관리자 결정"); break;
     default: return res.status(400).json({ error: "알 수 없는 작업이에요." });
   }
+  // [공지·알림] 회원에게 알림 (정지·차단된 사람은 풀린 뒤 로그인하면 알림함에서 볼 수 있음. 휴면·탈퇴·파기는 알림 없음)
+  const msg = { suspend: "관리자가 계정을 " + (+days) + "일 동안 일시 정지했어요. (사유: " + why + ")",
+    ban: "관리자가 계정을 영구 차단했어요. (사유: " + why + ")",
+    activate: t.status === "dormant" ? "" : "계정 이용 제한이 풀렸어요. 다시 정상적으로 이용할 수 있어요.",
+    restore: "탈퇴 처리된 계정이 복구됐어요.",
+    chatBan: "관리자가 모든 팀채팅에서 내 채팅 권한을 박탈했어요. (사유: " + (why || "관리자 결정") + ")",
+    chatRestore: t.chat_status === "banned" ? "전체 채팅 권한이 복구됐어요. 다시 팀채팅을 할 수 있어요." : "" }[action];
+  if (msg) notify(t.id, msg, action.startsWith("chat") ? "#team" : "");
   res.json({ ok: true });
 });
 
@@ -1030,6 +1121,8 @@ app.post("/api/admin/posts/:id/blind", requireAdmin, (req, res) => {
   const why = String(reason || "").trim();
   if (blind && !why) return res.status(400).json({ error: "블라인드 사유를 입력해 주세요." });
   db.prepare("UPDATE posts SET blinded=?, blind_reason=? WHERE id=?").run(blind ? 1 : 0, blind ? why : null, p.id);
+  if (!!blind !== !!p.blinded) notify(p.owner, blind ? "관리자가 " + tn(p) + " 모집글을 블라인드했어요. 게시판에서 숨겨지고 새 지원을 받을 수 없어요. (사유: " + why + ")"
+    : "관리자가 " + tn(p) + " 모집글의 블라인드를 풀었어요.", "#post/" + p.id); // [공지·알림]
   res.json({ ok: true });
 });
 // 모집 상태 강제로 바꾸기 (open 모집 중 / closed 마감)
@@ -1038,6 +1131,7 @@ app.post("/api/admin/posts/:id/status", requireAdmin, (req, res) => {
   if (!p) return res.status(404).json({ error: "없는 모집글이에요." });
   if (!["open", "closed"].includes(st)) return res.status(400).json({ error: "모집 상태가 올바르지 않아요." });
   db.prepare("UPDATE posts SET status=? WHERE id=?").run(st, p.id);
+  if (st !== p.status) notify(p.owner, "관리자가 " + tn(p) + " 모집글을 " + (st === "closed" ? "모집 마감" : "모집 중") + "으로 바꿨어요.", "#post/" + p.id); // [공지·알림]
   res.json({ ok: true });
 });
 
@@ -1089,6 +1183,11 @@ app.post("/api/admin/reports/:id/chat", requireAdmin, (req, res) => {
     .filter(x => { const y = JSON.parse(x.snap || "{}"); return x.id === r.id || (y.uid === u.id && y.pid === s.pid); });
   for (const x of open) db.prepare("UPDATE reports SET status=?, note=?, handled_at=? WHERE id=?")
     .run(action === "ban" ? "done" : "rejected", x.id === r.id ? memo : memo + " (같은 팀·같은 회원에 대한 결정으로 함께 처리)", now(), x.id);
+  // [공지·알림] 신고된 회원과 신고한 회원들에게 결과 알림
+  notify(u.id, action === "ban" ? "[" + (s.team || "팀") + "] 팀채팅 신고가 확인되어 이 팀의 채팅 권한이 영구 박탈됐어요. (사유: " + memo + ")"
+    : "[" + (s.team || "팀") + "] 팀채팅 신고가 문제없음으로 처리되어 다시 채팅할 수 있어요.", "#team");
+  for (const rep of new Set(open.map(x => db.prepare("SELECT reporter FROM reports WHERE id=?").get(x.id).reporter)))
+    notify(rep, "신고하신 채팅 메시지가 " + (action === "ban" ? "처리 완료" : "반려") + "됐어요.", "");
   res.json({ ok: true, handled: open.length });
 });
 // 신고 목록 (status로 걸러 보기)
@@ -1111,6 +1210,8 @@ app.post("/api/admin/reports/:id", requireAdmin, (req, res) => {
   if (!["open", "done", "rejected"].includes(status)) return res.status(400).json({ error: "처리 상태가 올바르지 않아요." });
   db.prepare("UPDATE reports SET status=?, note=?, handled_at=? WHERE id=?")
     .run(status, String(note || "").trim() || null, status === "open" ? null : now(), r.id);
+  if (status !== r.status && status !== "open")
+    notify(r.reporter, "신고하신 " + ({ post: "모집글", user: "회원", msg: "채팅" }[r.ttype] || "") + " 신고가 " + (status === "done" ? "처리 완료" : "반려") + "됐어요.", ""); // [공지·알림]
   res.json({ ok: true });
 });
 

@@ -18,12 +18,12 @@ const TCST={muted:["이 팀 채팅 정지 (확인 대기)","var(--l2)"],banned:[
 const chatActs=u=>u.status==="purged"?[]:u.chat_status==="banned"?["chatRestore"]:["chatBan"];
 // RST = 신고 처리 상태 → [이름, 색] / ATABS = 관리자 탭 목록
 const RST={open:["접수","var(--l2)"],done:["처리 완료","var(--l1)"],rejected:["반려","#7a7a85"]};
-const ATABS=[["users","회원 관리"],["posts","모집글 관리"],["match","매칭 현황"],["reports","신고 관리"]];
+const ATABS=[["users","회원 관리"],["posts","모집글 관리"],["match","매칭 현황"],["reports","신고 관리"],["notices","공지 관리"]]; // 공지 관리 = notice.js의 aNotices
 
 // 탭별 데이터 불러오기 (S.adm[탭]: undefined=아직 안 불러옴)
 const ADQ={users:()=>`/api/admin/users?q=${encodeURIComponent(S.aq||"")}&status=${encodeURIComponent(S.as||"")}`,
 posts:()=>`/api/admin/posts?q=${encodeURIComponent(S.apq||"")}`,match:()=>"/api/admin/matching",
-reports:()=>`/api/admin/reports?status=${encodeURIComponent(S.rs||"")}`};
+reports:()=>`/api/admin/reports?status=${encodeURIComponent(S.rs||"")}`,notices:()=>"/api/notices"};
 function loadAdm(k){S.admBusy=S.admBusy||{};S.admBusy[k]=1;
 api(ADQ[k]()).then(v=>{(S.adm=S.adm||{})[k]=v}).catch(e=>{(S.adm=S.adm||{})[k]={err:e.message}})
 .then(()=>{S.admBusy[k]=0;if(location.hash==="#admin")render()})}
@@ -34,7 +34,7 @@ function pAdmin(){if(!S.user)return need("관리자");
 if(!isAdmin())return `<div class="in"><h2 class="pt">관리자</h2><div class="box"><p>관리자만 이용할 수 있어요.</p></div></div>`;
 S.adm=S.adm||{};const k=S.at||"users",v=S.adm[k];
 if(v===undefined&&!(S.admBusy||{})[k])loadAdm(k);
-const body=v===undefined?`<p class="empty">불러오는 중…</p>`:v.err?`<p class="empty">${E(v.err)}</p>`:{users:aUsers,posts:aPosts,match:aMatch,reports:aReports}[k](v);
+const body=v===undefined?`<p class="empty">불러오는 중…</p>`:v.err?`<p class="empty">${E(v.err)}</p>`:{users:aUsers,posts:aPosts,match:aMatch,reports:aReports,notices:aNotices}[k](v);
 return `<div class="in"><h2 class="pt">관리자</h2><div class="tabs">${ATABS.map(([x,n])=>`<button class="${k===x?"on":""}" data-a="admTab" data-v="${x}">${n}</button>`).join("")}</div><div class="box tp">${body}</div></div>`}
 
 // ---- 회원 관리: 검색 + 상태 제어 ----

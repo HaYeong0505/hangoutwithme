@@ -13,7 +13,9 @@
 <!-- 맨 위 줄: 로그인 · 회원가입 또는 "OO님 · 로그아웃" (#auth) -->
 <div class="roof"><div class="in" id="auth"></div></div>
 <!-- 로고 + 메뉴 (#menu) -->
-<div class="gnbw"><div class="in gnb"><a class="logo" href="#home"><img src="./logo.png" alt="행아웃윗미"></a><nav class="menu" id="menu"></nav></div></div>
+<div class="gnbw"><div class="in gnb"><a class="logo" href="#home"><img src="./logo.png" alt="행아웃윗미"></a><nav class="menu" id="menu"></nav><div class="hdi" id="hdi"></div></div></div>
+<!-- [공지·알림] 메뉴 오른쪽 📢 🔔 (#hdi) · 홈에서만 보이는 최신 공지 한 줄 (#ntbar). notice.js가 채움 -->
+<div id="ntbar"></div>
 <!-- ★ 본문: 주소(#board, #mypage 등)에 맞는 화면이 이 안에 그려짐 -->
 <main id="app"></main>
 <!-- 맨 아래 안내 문구 -->
@@ -31,6 +33,7 @@
 <script src="js/page-mypage.js"></script>
 <script src="js/page-admin.js"></script>
 <script src="js/page-home.js"></script>   <!-- 메인(홈). page-board.js의 예전 pHome을 덮어씀 -->
+<script src="js/notice.js"></script>      <!-- [공지·알림] 📢 사이트 공지 · 🔔 알림함 -->
 <script src="js/actions.js"></script>
 <script src="js/main.js"></script>
 </body>

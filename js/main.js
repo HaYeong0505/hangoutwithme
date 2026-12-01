@@ -8,6 +8,7 @@ if(!isAdmin())S.adm=null;
 // 메뉴 목록 [주소, 이름]. '관리자' 메뉴는 관리자에게만 보임
 $("#menu").innerHTML=[["board","게시판"],["contest","주요공모전"],["team","팀채팅"],["mypage","마이페이지"],...(isAdmin()?[["admin","관리자"]]:[])].map(([k,n])=>`<a href="#${k}" class="${on===k?"on":""}">${n}</a>`).join("");
 $("#auth").innerHTML=S.user?`<span>${E(S.user.name)}님</span><a href="#" data-a="logout">로그아웃</a>${isAdmin()?"":`<a href="#" data-a="quit">회원탈퇴</a>`}`:`<a href="#" data-a="login">로그인</a><a href="#" data-a="join">회원가입</a>`;
+hdDraw(); // [공지·알림] 📢 🔔 아이콘 · 홈 공지 줄 (notice.js)
 // 주소 → 화면 함수 연결표 (예: #mypage → pMy). 새 페이지를 만들면 여기에 한 칸 추가. 없는 주소면 홈(pHome)
 $("#app").innerHTML=({home:pHome,board:pBoard,post:pPost,contest:pContest,recruit:pRecruit,team:pTeam,mypage:pMy,admin:pAdmin}[h]||pHome)(q);
 const ms=$("#ms");if(ms)ms.scrollTop=ms.scrollHeight}

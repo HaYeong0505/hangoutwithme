@@ -20,7 +20,7 @@ if(j.code==="inactive"&&S.user){S.user=null;location.hash="home";render()} // �
 if(!r.ok){const err=new Error(j.error||"요청에 실패했어요. 서버가 켜져 있는지 확인해 주세요.");err.status=r.status;throw err}return j});
 
 // 서버에서 모집글·내 지원·받은 신청서를 다시 불러옴 (로그인/로그아웃이나 데이터가 바뀐 뒤 호출)
-function loadAll(){mpLoadProf();mpLoadRv(); // [마이페이지] 내 프로필 · 완료된 프로젝트 · 후기도 같이 불러오기
+function loadAll(){mpLoadProf();mpLoadRv();loadAnn();loadNoti(); // [마이페이지] 내 프로필 · 완료된 프로젝트 · 후기 + [공지·알림] 공지 · 내 알림도 같이 불러오기
 return Promise.all([api("/api/posts"),S.user?api("/api/my/apps"):[],S.user?api("/api/my/recv"):[]])
 .then(([ps,ap,rv])=>{TM.splice(0,TM.length,...ps);TM.forEach(t=>{t.cid=cidOf(t)}); // [게시판·주요공모전] 공모전 번호(cid) 연결
 // 서버 상태 p(합격)·r(불합격)는 화면에서 '결과 확인 요망(c)'으로 보임
@@ -64,6 +64,7 @@ function reportM(tt,id,label){openM(`<h3 style="margin:0 0 2px">${tt==="post"?"�
 //   break로 끝나면 맨 아래 render()로 화면을 다시 그리고, return으로 끝나면 안 그림
 function act(a,b){const d=b.dataset,r=S.user?room(S.tid):null;
 if(a.startsWith("adm"))return admAct(a,b); // 관리자 버튼은 page-admin.js에서 처리
+if(a.startsWith("nx"))return nxAct(a,b); // [공지·알림] 📢 🔔 · 공지 관리 버튼은 notice.js에서 처리
 switch(a){
 // ---- 회원: 로그인 · 회원가입 · 로그아웃 · 탈퇴 ----
 case"login":case"join":S.am=a==="join"?"up":"in";return authM();
