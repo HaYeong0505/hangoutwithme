@@ -119,6 +119,14 @@ db.exec(`CREATE TABLE IF NOT EXISTS reports (
 addCol("reports", "snap", "TEXT");
 addCol("posts", "descr", "TEXT DEFAULT ''");           // [게시판] 팀 설명 (모집글 상세에 보임)
 addCol("apps", "share_prof", "INTEGER DEFAULT 1");     // [게시판] 지원할 때 '내 프로필도 함께 보내기'를 골랐는지 // 채팅 신고: 신고 당시 메시지 사본(JSON) — 나중에 메시지가 지워져도 관리자가 확인할 수 있게
+addCol("profiles", "photo", "TEXT");                  // [마이페이지] 프로필 사진 파일 이름 (uploads 폴더 안, 예: "3fa9….jpg")
+addCol("posts", "done_at", "TEXT");                    // [마이페이지] 팀장이 '프로젝트 완료'를 누른 시각 (NULL이면 진행 중)
+// [마이페이지] reviews 표 = 완료된 프로젝트에서 팀원끼리 남기는 후기 (같은 팀에서 같은 사람에게는 1개만)
+db.exec(`CREATE TABLE IF NOT EXISTS reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  pid INTEGER, from_uid TEXT, to_uid TEXT, stars INTEGER, body TEXT, created_at TEXT,
+  UNIQUE(pid, from_uid, to_uid)
+)`);
 
 // ----- 팀채팅 (모집글 id = 팀 id) -----
 db.exec(`CREATE TABLE IF NOT EXISTS files (
@@ -200,6 +208,8 @@ function purgeUser(id) {
   db.prepare("UPDATE users SET name=?, email='', hash='', status='purged', reason=NULL, until=NULL WHERE id=?").run(GONE, id);
   db.prepare("UPDATE posts SET owner_name=? WHERE owner=?").run(GONE, id);
   db.prepare("UPDATE apps SET uname=? WHERE uid=?").run(GONE, id);
+  const ph = db.prepare("SELECT photo FROM profiles WHERE uid=?").get(id); // [마이페이지] 프로필 사진 파일도 파기
+  if (ph && ph.photo) fs.rm(path.join(UPLOAD_DIR, ph.photo), { force: true }, () => {});
   db.prepare("DELETE FROM profiles WHERE uid=?").run(id); // [마이페이지] 프로필도 파기
   db.prepare("UPDATE team_msgs SET uname=? WHERE uid=?").run(GONE, id);
   db.prepare("UPDATE team_nt SET uname=? WHERE uid=?").run(GONE, id);
@@ -369,6 +379,7 @@ function postOut(p, u) {
     id: p.id, owner: p.owner, ownerName: p.owner_name, ctitle: p.ctitle, name: p.name, lv: p.lv, cond: p.cond,
     desc: p.descr || "", // [게시판] 팀 설명
     max: p.max, need: JSON.parse(p.need), mem: mem.map(x => `${x.n}(${x.r})`), status: p.status,
+    done: !!p.done_at, // [마이페이지] 프로젝트 완료됨
     blinded: !!p.blinded, blindReason: mine || (u && u.role === "admin") ? p.blind_reason : undefined, mine,
   };
 }
@@ -413,9 +424,20 @@ app.put("/api/posts/:id", requireUser, (req, res) => {
 app.delete("/api/posts/:id", requireUser, (req, res) => {
   const p = findPost(+req.params.id);
   if (!p || p.owner !== req.user.id) return res.status(404).json({ error: "삭제할 수 있는 모집글이 아니에요." });
+  if (p.done_at) return res.status(400).json({ error: "완료된 프로젝트는 팀원들의 후기가 걸려 있어서 삭제할 수 없어요." }); // [마이페이지]
   db.prepare("DELETE FROM apps WHERE pid=?").run(p.id);
   deleteTeamData(p.id); // 팀채팅 내용과 첨부 파일도 함께 지움
   db.prepare("DELETE FROM posts WHERE id=?").run(p.id);
+  res.json({ ok: true });
+});
+
+// [게시판] 팀장: 모집 마감 / 다시 열기 {status: "closed" | "open"}. 대기 중인 신청서는 그대로 남음. 완료된 프로젝트는 못 바꿈
+app.post("/api/posts/:id/status", requireUser, (req, res) => {
+  const p = findPost(+req.params.id), st = (req.body || {}).status;
+  if (!p || p.owner !== req.user.id) return res.status(404).json({ error: "바꿀 수 있는 모집글이 아니에요." });
+  if (!["open", "closed"].includes(st)) return res.status(400).json({ error: "모집 상태가 올바르지 않아요." });
+  if (p.done_at) return res.status(400).json({ error: "완료된 프로젝트는 다시 열 수 없어요." });
+  db.prepare("UPDATE posts SET status=? WHERE id=?").run(st, p.id);
   res.json({ ok: true });
 });
 
@@ -425,7 +447,7 @@ app.post("/api/posts/:id/apply", requireUser, (req, res) => {
   const p = db.prepare(`SELECT * FROM posts p WHERE id=? AND ${VISIBLE}`).get(+req.params.id);
   if (!p || p.blinded) return res.status(404).json({ error: "지원할 수 없는 모집글이에요." });
   if (p.owner === req.user.id) return res.status(400).json({ error: "내가 만든 팀에는 지원할 수 없어요." });
-  if (p.status !== "open") return res.status(400).json({ error: "모집이 마감된 팀이에요." });
+  if (p.status !== "open" || p.done_at) return res.status(400).json({ error: "모집이 마감된 팀이에요." }); // done_at: [마이페이지] 완료된 프로젝트
   if (JSON.parse(p.mem).length >= p.max) return res.status(400).json({ error: "정원이 다 찼어요." });
   if (db.prepare("SELECT 1 FROM apps WHERE pid=? AND uid=? AND st='k'").get(p.id, req.user.id))
     return res.status(403).json({ error: "팀장이 이 팀에서 내보낸 기록이 있어 다시 지원할 수 없어요." });
@@ -455,7 +477,7 @@ app.get("/api/my/apps", requireUser, (req, res) => {
 // 내 팀에 들어온 신청서 (대기 중인 것만)
 app.get("/api/my/recv", requireUser, (req, res) => {
   res.json(db.prepare("SELECT a.* FROM apps a JOIN posts p ON p.id=a.pid WHERE p.owner=? AND a.st='w' ORDER BY a.id")
-    .all(req.user.id).map(a => ({ aid: a.id, tid: a.pid, uid: a.uid, n: a.uname, role: a.role, intro: a.intro,
+    .all(req.user.id).map(a => ({ aid: a.id, tid: a.pid, uid: a.uid, n: a.uname, role: a.role, intro: a.intro, rt: ratingOf(a.uid), // rt: [마이페이지] 받은 별점 평균
       ...(a.share_prof === 0 ? { ...EMPTY_PROF, hidden: true } : profOf(a.uid)) }))); // [마이페이지] 지원자 프로필도 같이 ([게시판] 지원자가 함께 보내기를 끈 경우 빼고)
 });
 // 팀장이 합격/불합격 결정
@@ -491,7 +513,8 @@ const arr = s => { try { const v = JSON.parse(s || "[]"); return Array.isArray(v
 // 이 회원의 프로필 (저장한 적 없으면 빈 프로필)
 function profOf(uid) {
   const p = db.prepare("SELECT * FROM profiles WHERE uid=?").get(uid);
-  return p ? { aff: p.aff || "", aw: arr(p.aw), car: arr(p.car), pf: arr(p.pf) } : { ...EMPTY_PROF };
+  return p ? { aff: p.aff || "", aw: arr(p.aw), car: arr(p.car), pf: arr(p.pf),
+    photo: p.photo ? p.photo.slice(0, 8) : "" } : { ...EMPTY_PROF }; // photo: 사진이 있으면 짧은 버전 글자 (바꾸면 달라져서 새 사진이 보임)
 }
 // 글자 목록 정리: 앞뒤 공백 빼고, 빈 칸 빼고, 길이·개수 제한
 const textList = (v, len = 100, max = 30) =>
@@ -511,6 +534,99 @@ app.put("/api/me/profile", requireUser, (req, res) => {
     ON CONFLICT(uid) DO UPDATE SET aff=excluded.aff, aw=excluded.aw, car=excluded.car, pf=excluded.pf, updated_at=excluded.updated_at`)
     .run(req.user.id, prof.aff, JSON.stringify(prof.aw), JSON.stringify(prof.car), JSON.stringify(prof.pf), now());
   res.json({ ok: true, ...prof });
+});
+
+// ===== 마이페이지: 프로필 사진 =====
+const PHOTO_MB = 5;
+// photoExt(파일 내용) = 진짜 png/jpg인지 파일 앞부분으로 확인 → ".png" / ".jpg" / "" (확장자만 바꾼 파일은 거절)
+const photoExt = b => b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? ".png"
+  : b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? ".jpg" : "";
+// 사진 올리기: 본문에 파일 내용을 그대로 보냄. 예전 사진 파일은 지움
+app.post("/api/me/photo", requireUser, express.raw({ type: () => true, limit: PHOTO_MB + "mb" }), (req, res) => {
+  const b = req.body;
+  if (!Buffer.isBuffer(b) || !b.length) return res.status(400).json({ error: "빈 파일은 올릴 수 없어요." });
+  const ext = photoExt(b);
+  if (!ext) return res.status(400).json({ error: "jpg, png 사진만 올릴 수 있어요." });
+  const name = crypto.randomBytes(16).toString("hex") + ext;
+  fs.writeFileSync(path.join(UPLOAD_DIR, name), b);
+  const old = db.prepare("SELECT photo FROM profiles WHERE uid=?").get(req.user.id);
+  db.prepare(`INSERT INTO profiles (uid,photo,updated_at) VALUES (?,?,?)
+    ON CONFLICT(uid) DO UPDATE SET photo=excluded.photo, updated_at=excluded.updated_at`).run(req.user.id, name, now());
+  if (old && old.photo) fs.rm(path.join(UPLOAD_DIR, old.photo), { force: true }, () => {});
+  res.json({ ok: true });
+});
+app.use("/api/me/photo", (err, req, res, next) =>
+  res.status(err.type === "entity.too.large" ? 413 : 400).json({ error: err.type === "entity.too.large" ? `사진은 ${PHOTO_MB}MB까지 올릴 수 있어요.` : "사진을 올리지 못했어요." }));
+// 사진 지우기
+app.delete("/api/me/photo", requireUser, (req, res) => {
+  const p = db.prepare("SELECT photo FROM profiles WHERE uid=?").get(req.user.id);
+  if (!p || !p.photo) return res.status(404).json({ error: "지울 사진이 없어요." });
+  db.prepare("UPDATE profiles SET photo=NULL, updated_at=? WHERE uid=?").run(now(), req.user.id);
+  fs.rm(path.join(UPLOAD_DIR, p.photo), { force: true }, () => {});
+  res.json({ ok: true });
+});
+// 사진 보기: 본인, 또는 '프로필 함께 보내기'로 지원받은 팀장만
+app.get("/api/photos/:uid", requireUser, (req, res) => {
+  const uid = String(req.params.uid), me = req.user.id;
+  const ok = uid === me || !!db.prepare(`SELECT 1 FROM apps a JOIN posts p ON p.id=a.pid
+    WHERE a.uid=? AND p.owner=? AND IFNULL(a.share_prof,1)!=0`).get(uid, me);
+  const p = ok && db.prepare("SELECT photo FROM profiles WHERE uid=?").get(uid);
+  if (!p || !p.photo) return res.status(404).json({ error: "사진이 없어요." });
+  res.set({ "Content-Type": p.photo.endsWith(".png") ? "image/png" : "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache" });
+  fs.createReadStream(path.join(UPLOAD_DIR, p.photo)).on("error", () => res.status(404).end()).pipe(res);
+});
+
+// ===== 마이페이지: 완료된 프로젝트 · 후기 =====
+// ymd(시각) = 한국 날짜 "2026-12-01"
+const ymd = iso => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+// ratingOf(회원) = 받은 별점 평균 (소수 첫째 자리, 없으면 0)
+function ratingOf(uid) {
+  const r = db.prepare("SELECT AVG(stars) a FROM reviews WHERE to_uid=?").get(uid);
+  return r && r.a ? Math.round(r.a * 10) / 10 : 0;
+}
+// canReceive(회원) = 후기를 받을 수 있는지 (탈퇴·파기된 회원과 예시 팀원은 안 됨)
+const canReceive = uid => { const u = uid && findUser(uid); return !!u && !["withdrawn", "purged"].includes(u.status); };
+
+// 내가 팀원이었던 완료된 프로젝트 (mem = 나를 뺀 팀원들, can = 후기를 남길 수 있는지)
+app.get("/api/my/done", requireUser, (req, res) => {
+  const me = req.user.id;
+  const rows = db.prepare("SELECT * FROM posts WHERE done_at IS NOT NULL ORDER BY done_at DESC").all()
+    .filter(p => JSON.parse(p.mem).some(m => m.uid === me));
+  res.json(rows.map(p => {
+    const mem = JSON.parse(p.mem);
+    return { id: p.id, name: p.name, comp: p.ctitle, role: mem.find(m => m.uid === me).r, end: ymd(p.done_at), res: "",
+      mem: mem.filter(m => m.uid !== me).map(m => ({ u: m.uid, n: m.n, r: m.r, can: canReceive(m.uid) })) };
+  }));
+});
+// 내가 남긴 후기(given) · 내가 받은 후기(recv)
+app.get("/api/my/reviews", requireUser, (req, res) => {
+  const me = req.user.id;
+  const given = db.prepare("SELECT pid, to_uid, stars, body FROM reviews WHERE from_uid=?").all(me)
+    .map(r => ({ p: r.pid, u: r.to_uid, s: r.stars, t: r.body }));
+  const recv = db.prepare(`SELECT r.stars, r.body, IFNULL(u.name, ?) w, p.name pname FROM reviews r
+    LEFT JOIN users u ON u.id=r.from_uid LEFT JOIN posts p ON p.id=r.pid WHERE r.to_uid=? ORDER BY r.id DESC`).all(GONE, me)
+    .map(r => ({ w: r.w, s: r.stars, t: r.body, team: r.pname || "" }));
+  res.json({ given, recv });
+});
+// 후기 남기기 {pid, to, s(1~5), t}: 완료된 프로젝트의 팀원끼리만, 같은 사람에게 1개
+app.post("/api/reviews", requireUser, (req, res) => {
+  const b = req.body || {}, me = req.user.id, p = findPost(+b.pid), to = String(b.to || "");
+  const mem = p ? JSON.parse(p.mem) : [];
+  if (!p || !p.done_at || !mem.some(m => m.uid === me)) return res.status(404).json({ error: "후기를 남길 수 있는 프로젝트가 아니에요." });
+  if (to === me || !mem.some(m => m.uid === to)) return res.status(400).json({ error: "이 프로젝트의 다른 팀원에게만 후기를 남길 수 있어요." });
+  if (!canReceive(to)) return res.status(400).json({ error: "탈퇴한 회원에게는 후기를 남길 수 없어요." });
+  const s = Math.round(+b.s), t = str(b.t, 300);
+  if (!(s >= 1 && s <= 5)) return res.status(400).json({ error: "별점은 1~5점으로 골라 주세요." });
+  if (!t) return res.status(400).json({ error: "후기 내용을 입력해 주세요." });
+  const r = db.prepare("INSERT OR IGNORE INTO reviews (pid,from_uid,to_uid,stars,body,created_at) VALUES (?,?,?,?,?,?)").run(p.id, me, to, s, t, now());
+  if (!r.changes) return res.status(409).json({ error: "이미 이 팀원에게 후기를 남겼어요." });
+  res.json({ ok: true });
+});
+// 내가 남긴 후기 삭제
+app.delete("/api/reviews/:pid/:to", requireUser, (req, res) => {
+  const r = db.prepare("DELETE FROM reviews WHERE pid=? AND from_uid=? AND to_uid=?").run(+req.params.pid, req.user.id, String(req.params.to));
+  if (!r.changes) return res.status(404).json({ error: "삭제할 후기가 없어요." });
+  res.json({ ok: true });
 });
 
 // ===== 신고 =====
@@ -813,12 +929,24 @@ app.post("/api/teams/:pid/members/:uid/editor", requireMember, (req, res) => {
 });
 // 내보내기: 팀원 목록에서 빼고, 팀채팅 접근을 막음 (같은 팀에 다시 지원할 수 없음). 쓴 글과 메시지는 남음
 app.post("/api/teams/:pid/members/:uid/kick", requireMember, (req, res) => {
+  if (req.team.done_at) return deny(res, "완료된 프로젝트에서는 팀원을 내보낼 수 없어요."); // [마이페이지]
   const t = teamMember(req, res); if (!t) return;
   db.prepare("UPDATE posts SET mem=? WHERE id=?").run(JSON.stringify(t.mem.filter(x => x.uid !== t.uid)), req.team.id);
   db.prepare("UPDATE apps SET st='k', updated_at=? WHERE pid=? AND uid=? AND st='a'").run(now(), req.team.id, t.uid);
   db.prepare("DELETE FROM team_editors WHERE pid=? AND uid=?").run(req.team.id, t.uid);
   db.prepare("DELETE FROM team_av WHERE pid=? AND uid=?").run(req.team.id, t.uid);
   db.prepare("DELETE FROM team_chat_block WHERE pid=? AND uid=?").run(req.team.id, t.uid);
+  res.json({ ok: true });
+});
+
+// [마이페이지] 팀장: 프로젝트 완료 → 모집 마감 + 대기·합격 전 지원 취소. 이후 팀원끼리 후기를 남길 수 있음 (되돌릴 수 없음)
+app.post("/api/teams/:pid/done", requireMember, (req, res) => {
+  const p = req.team;
+  if (!req.lead) return deny(res, "팀장만 할 수 있어요.");
+  if (p.done_at) return res.status(400).json({ error: "이미 완료된 프로젝트예요." });
+  if (JSON.parse(p.mem).length < 2) return res.status(400).json({ error: "팀원이 있어야 프로젝트를 완료할 수 있어요." });
+  db.prepare("UPDATE posts SET done_at=?, status='closed' WHERE id=?").run(now(), p.id);
+  db.prepare("UPDATE apps SET st='x', updated_at=? WHERE pid=? AND st IN ('w','p')").run(now(), p.id);
   res.json({ ok: true });
 });
 

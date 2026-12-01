@@ -20,7 +20,7 @@ if(j.code==="inactive"&&S.user){S.user=null;location.hash="home";render()} // �
 if(!r.ok){const err=new Error(j.error||"요청에 실패했어요. 서버가 켜져 있는지 확인해 주세요.");err.status=r.status;throw err}return j});
 
 // 서버에서 모집글·내 지원·받은 신청서를 다시 불러옴 (로그인/로그아웃이나 데이터가 바뀐 뒤 호출)
-function loadAll(){mpLoadProf(); // [마이페이지] 내 프로필도 같이 불러오기
+function loadAll(){mpLoadProf();mpLoadRv(); // [마이페이지] 내 프로필 · 완료된 프로젝트 · 후기도 같이 불러오기
 return Promise.all([api("/api/posts"),S.user?api("/api/my/apps"):[],S.user?api("/api/my/recv"):[]])
 .then(([ps,ap,rv])=>{TM.splice(0,TM.length,...ps);TM.forEach(t=>{t.cid=cidOf(t)}); // [게시판·주요공모전] 공모전 번호(cid) 연결
 // 서버 상태 p(합격)·r(불합격)는 화면에서 '결과 확인 요망(c)'으로 보임
@@ -104,6 +104,8 @@ const body={ctitle,name:$("#rname").value.trim(),lv:+$("#rlv").value,max:Math.ma
 if(!body.name||!body.cond||!body.need.length)return toast("팀명, 모집 조건, 모집 직무를 모두 입력해 주세요.");
 // 등록·수정 후에는 그 모집글 상세로 이동
 const ed=S.edit;return send(b,ed?`/api/posts/${ed}`:"/api/posts",ed?"PUT":"POST",body,ed?"모집글을 수정했어요.":"모집글이 등록됐어요.",j=>{S.edit=0;S.pre="";location.hash="post/"+j.id})}
+// [게시판] 팀장: 모집 마감 / 다시 열기 (d.v = "closed" | "open")
+case"pStat":return send(b,`/api/posts/${d.id}/status`,"POST",{status:d.v},d.v==="closed"?"모집을 마감했어요. 대기 중인 신청서는 마이페이지에서 계속 결정할 수 있어요.":"모집을 다시 열었어요.");
 case"edit":S.edit=+d.id;if(location.hash==="#recruit")break;location.hash="recruit";return;
 case"del":{const t=TM.find(x=>x.id===+d.id);return openM(`<h3 style="margin:0 0 6px">모집글 삭제</h3><p class="m">"${E(t.name)}" 모집글을 삭제할까요? 삭제하면 되돌릴 수 없어요.</p><div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="delOk" data-id="${t.id}">삭제하기</button></div>`)}
 case"delOk":return send(b,`/api/posts/${+d.id}`,"DELETE",null,"모집글을 삭제했어요.",()=>{if(location.hash.startsWith("#post/"))location.hash="board"});
@@ -173,6 +175,12 @@ case"todo":return tsend(null,`/ev/${r.ev[+d.i].id}/done`,"POST");
 case"affSave":S.prof.aff=$("#aff").value.trim();mpSaveProf("소속을 저장했어요.");break;
 case"awAdd":{const v=$("#awi").value.trim();if(!v)return toast("수상내역을 입력해 주세요.");S.prof.aw.push(v);mpSaveProf("수상내역을 추가했어요.");break}
 case"awDel":S.prof.aw.splice(+d.i,1);mpSaveProf("수상내역을 삭제했어요.");break;
+// ---- [마이페이지] 프로필 사진: 고르기 창(phPick) · 올리기(phUp) · 지우기(phDel) ----
+case"phPick":return openM(`<h3 style="margin:0 0 6px">프로필 사진</h3><p class="m" style="margin:0 0 10px">jpg · png, 5MB까지. 내 마이페이지와, 내가 '프로필 함께 보내기'로 지원한 팀의 팀장에게만 보여요.</p><input type="file" id="phf" accept="image/png,image/jpeg"><div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="phUp">올리기</button></div>`);
+case"phUp":{const f=$("#phf").files[0];if(!f)return toast("사진을 골라 주세요.");if(!/\.(jpe?g|png)$/i.test(f.name))return toast("jpg, png 사진만 올릴 수 있어요.");if(f.size>5*1024*1024)return toast("사진은 5MB까지 올릴 수 있어요.");
+b.disabled=true;return fetch("/api/me/photo",{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:f}).catch(()=>{throw new Error("서버에 연결할 수 없어요.")})
+.then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"사진을 올리지 못했어요.");closeM();toast("프로필 사진을 바꿨어요.");mpLoadProf()}).catch(e=>{b.disabled=false;toast(e.message)})}
+case"phDel":return send(b,"/api/me/photo","DELETE",null,"프로필 사진을 지웠어요.");
 case"carAdd":{const v=$("#cari").value.trim();if(!v)return toast("경력이나 자격증을 입력해 주세요.");S.prof.car.push(v);mpSaveProf("경력·자격증을 추가했어요.");break}
 case"carDel":S.prof.car.splice(+d.i,1);mpSaveProf("경력·자격증을 삭제했어요.");break;
 case"pfAdd":{const t=$("#pft").value.trim(),u=$("#pfu").value.trim();if(!t||!/^https?:\/\//.test(u))return toast("제목과 https:// 링크를 입력해 주세요.");S.prof.pf.push({t,u});mpSaveProf("포폴을 추가했어요.");break}
@@ -182,18 +190,21 @@ case"skip":return openM(`<h3 style="margin:0 0 6px">불참여</h3><p class="m">"
 case"skipOk":return send(b,`/api/apps/${myApp(+d.id).aid}/skip`,"POST",null,"불참여 처리했어요.");
 case"confirm":{const x=myApp(+d.id);return send(b,`/api/apps/${x.aid}/confirm`,"POST",null,x.res==="합"?"팀에 참여했어요. 팀채팅에서 만나요.":"결과를 확인했어요.")}
 // ---- [마이페이지] 받은 신청서: 프로필 보기 창(pv) · 합격/불합격(recv) ----
-case"pv":{const x=S.recv[+d.i],L=(a,f)=>a.length?a.map(f).join(""):`<p class="empty" style="padding:4px 0">없음</p>`;return openM(`<h3 style="margin:0 0 2px">${E(x.n)} <span class="rl">${E(x.role)} 지원</span></h3><p class="m" style="margin:0">${E(x.aff)}${x.rt?` · <span class="stars">★ ${x.rt.toFixed(1)}</span>`:" · 받은 후기 없음"}</p>
+case"pv":{const x=S.recv[+d.i],L=(a,f)=>a.length?a.map(f).join(""):`<p class="empty" style="padding:4px 0">없음</p>`;return openM(`<div style="display:flex;gap:12px;align-items:center">${avatar(x.uid,x.photo,x.n,56)}<div><h3 style="margin:0 0 2px">${E(x.n)} <span class="rl">${E(x.role)} 지원</span></h3><p class="m" style="margin:0">${E(x.aff)}${x.rt?` · <span class="stars">★ ${x.rt.toFixed(1)}</span>`:" · 받은 후기 없음"}</p></div></div>
 <div class="sh">자기소개</div><p style="margin:2px 0">${E(x.intro)}</p>${x.hidden?`<p class="m" style="margin:10px 0 0;padding:8px 12px;background:var(--soft);border-radius:4px">지원자가 프로필(소속 · 경력 · 수상 · 포폴)을 함께 보내지 않았어요.</p>`:""}
 <div class="sh">경력 · 자격증</div>${L(x.car,c=>`<div class="it" style="padding:6px 0">${E(c)}</div>`)}
 <div class="sh">수상내역</div>${L(x.aw,c=>`<div class="it" style="padding:6px 0">${E(c)}</div>`)}
 <div class="sh">포폴 / 작업물</div>${L(x.pf,p=>`<div class="it" style="padding:6px 0"><a class="red" href="${E(p.u)}" target="_blank" rel="noopener">${E(p.t)}</a></div>`)}
 <div class="row" style="justify-content:flex-end;margin-top:16px">${x.uid?`<button class="btn o" style="margin-right:auto" data-a="report" data-t="user" data-id="${E(x.uid)}" data-n="${E(x.n)}">회원 신고</button>`:""}<button class="btn o" data-a="close">닫기</button><button class="btn o" data-a="recv" data-i="${d.i}" data-v="0">불합격</button><button class="btn r" data-a="recv" data-i="${d.i}" data-v="1">합격</button></div>`)}
 case"recv":{const x=S.recv[+d.i];return send(b,`/api/apps/${x.aid}/decide`,"POST",{ok:!!+d.v},+d.v?x.n+"님을 합격 처리했어요. 지원자가 확인하면 팀에 합류해요.":x.n+"님을 불합격 처리했어요.")}
-// ---- [마이페이지] 후기: 별점 고르기 · 쓰기 · 삭제 (아직 브라우저에만 저장됨) ----
+// ---- [마이페이지] 프로젝트 완료 (팀장) ----
+case"doneP":return openM(`<h3 style="margin:0 0 6px">프로젝트 완료</h3><p class="m">"${E(TM.find(t=>t.id===+d.id).name)}" 프로젝트를 완료할까요?<br>모집이 마감되고, 대기 중인 지원은 취소돼요. 팀원 모두의 마이페이지 '완료된 프로젝트'에 올라가서 서로 후기를 남길 수 있어요. <b>되돌릴 수 없어요.</b></p><div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="donePOk" data-id="${d.id}">완료하기</button></div>`);
+case"donePOk":return send(b,`/api/teams/${d.id}/done`,"POST",null,"프로젝트를 완료했어요. 팀원들에게 후기를 남겨 보세요.");
+// ---- [마이페이지] 후기: 별점 고르기 · 쓰기 · 삭제 (서버 /api/reviews에 저장. d.p = 프로젝트 번호, d.u = 받는 사람 ID) ----
 case"rate":S.rate=+d.v;document.querySelectorAll(".rate button").forEach(x=>x.classList.toggle("on",+x.dataset.v<=S.rate));return;
-case"rvW":return rvM(+d.p,d.n);
-case"rvOk":{const t=$("#rvt").value.trim();if(!t)return toast("후기 내용을 입력해 주세요.");S.gv.push({p:+d.p,n:d.n,s:S.rate,t});closeM();toast(d.n+"님에게 후기를 남겼어요.");break}
-case"rvDel":return openM(`<h3 style="margin:0 0 6px">후기 삭제</h3><p class="m">${E(d.n)}님에게 남긴 후기를 삭제할까요? 삭제하면 되돌릴 수 없어요.</p><div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="rvDelOk" data-p="${d.p}" data-n="${E(d.n)}">삭제하기</button></div>`);
-case"rvDelOk":S.gv=S.gv.filter(x=>!(x.p===+d.p&&x.n===d.n));closeM();toast("후기를 삭제했어요.");break;
+case"rvW":return rvM(+d.p,d.u);
+case"rvOk":{const t=$("#rvt").value.trim();if(!t)return toast("후기 내용을 입력해 주세요.");return send(b,"/api/reviews","POST",{pid:+d.p,to:d.u,s:S.rate,t},d.n+"님에게 후기를 남겼어요.")}
+case"rvDel":return openM(`<h3 style="margin:0 0 6px">후기 삭제</h3><p class="m">${E(d.n)}님에게 남긴 후기를 삭제할까요? 삭제하면 되돌릴 수 없어요.</p><div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="rvDelOk" data-p="${d.p}" data-u="${E(d.u)}">삭제하기</button></div>`);
+case"rvDelOk":return send(b,`/api/reviews/${d.p}/${encodeURIComponent(d.u)}`,"DELETE",null,"후기를 삭제했어요.");
 }render()}
 

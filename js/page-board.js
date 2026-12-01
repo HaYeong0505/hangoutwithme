@@ -3,6 +3,8 @@
 
 // APST = 내 지원 상태를 버튼 글자로 (w 대기 중 · c 결과 확인 요망 · a 참여 중)
 const APST={w:"지원 완료 (대기 중)",c:"결과 확인 요망",a:"참여 중"};
+// pStatBtn(팀, 클래스, 스타일) = 팀장용 '모집 마감하기 / 모집 다시 열기' 버튼 (완료된 프로젝트엔 없음)
+const pStatBtn=(t,cls,st)=>t.done?"":`<button class="${cls}" style="${st}" data-a="pStat" data-id="${t.id}" data-v="${t.status==="closed"?"open":"closed"}">${t.status==="closed"?"모집 다시 열기":"모집 마감하기"}</button>`;
 const isClosed=t=>t.status==="closed"||t.mem.length>=t.max; // 관리자/팀장이 마감했거나 정원이 찼으면 마감
 // teamCard(모집글) = 팀 카드 한 장 (게시판 · 홈 · 공모전 상세에서 같이 씀)
 //   아래 버튼: 내가 만든 팀 → 수정/삭제 · 이미 지원함 → 지원 상태 · 마감 → 누를 수 없음 · 그 외 → 지원하기
@@ -40,7 +42,7 @@ const c=ctOf(t),own=!!c.id,a=myApp(t.id),closed=isClosed(t),full=t.mem.length>=t
 const info=[["주최",c.h],["접수 기간",c.p?dot(c.p)+" ~ "+dot(c.d):c.d?"~ "+dot(c.d):""],["참가 대상",c.who],["시상",c.prize]].filter(x=>x[1]);
 // 오른쪽 칸(side)은 세 경우로 달라짐: ① 내가 만든 팀 ② 이미 지원한 팀 ③ 아직 지원 안 한 팀
 let side;
-if(mine&&S.user)side=`<p class="m" style="margin:0 0 10px">내가 만든 팀의 모집글이에요. 받은 신청서는 마이페이지에서 확인해요.</p><a class="btn o" href="#mypage" style="display:block;text-align:center">받은 신청서 보기</a><button class="ab" style="margin-top:8px;background:none;color:var(--ink);border-color:var(--line)" data-a="edit" data-id="${t.id}">모집글 수정</button><button class="ab" style="margin-top:8px;background:none;color:var(--red)" data-a="del" data-id="${t.id}">모집글 삭제</button>`;
+if(mine&&S.user)side=`<p class="m" style="margin:0 0 10px">내가 만든 팀의 모집글이에요. 받은 신청서는 마이페이지에서 확인해요.</p><a class="btn o" href="#mypage" style="display:block;text-align:center">받은 신청서 보기</a>${pStatBtn(t,"ab","margin-top:8px;background:none;color:var(--ink);border-color:var(--line)")}<button class="ab" style="margin-top:8px;background:none;color:var(--ink);border-color:var(--line)" data-a="edit" data-id="${t.id}">모집글 수정</button><button class="ab" style="margin-top:8px;background:none;color:var(--red)" data-a="del" data-id="${t.id}">모집글 삭제</button>`;
 else if(a)side=`<span class="st ${a.st}">${APST[a.st]}</span><div class="sh">희망 직무</div><span class="rl">${E(a.role)}</span><div class="sh">자기소개서</div><p style="margin:2px 0;white-space:pre-line">${E(a.intro)||`<span class="m">작성하지 않았어요.</span>`}</p>
 ${a.st==="w"?`<button class="ab" style="margin-top:14px;background:none;color:var(--ink);border-color:var(--line)" data-a="cancelApp" data-id="${t.id}">지원 취소</button>`:a.st==="a"?`<a class="ab" href="#team" style="display:block;text-align:center;margin-top:14px">팀채팅 가기</a>`:`<a class="ab" href="#mypage" style="display:block;text-align:center;margin-top:14px">결과 확인하기</a>`}`;
 else side=`<p class="m" style="margin:0 0 6px">희망 직무를 고르고 자기소개서를 작성해 지원해요.</p><div style="margin-bottom:12px">${t.need.map(r=>`<button class="rl rb" data-a="apply" data-id="${t.id}" data-r="${E(r)}" ${closed?"disabled":""}>${E(r)} 지원</button>`).join("")}</div><button class="ab" data-a="apply" data-id="${t.id}" ${closed?"disabled":""}>${closed?"모집 마감":"지원하기"}</button>${S.user?`<button class="ck" style="margin-top:10px" data-a="report" data-t="post" data-id="${t.id}">이 모집글 신고</button>`:""}`;

@@ -41,13 +41,14 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | 표 | 내용 |
 |---|---|
 | `users` | 회원: 아이디 · 이름 · 이메일 · 비밀번호 해시 · 역할 · 상태 · 사유 · 정지 해제일 · 마지막 접속 · 채팅 상태 |
-| `posts` | 모집글(= 팀): 팀장 · 공모전 이름 · 팀명 · 단계 · 조건 · 정원 · 직무(JSON) · 팀원(JSON) · 상태 · 블라인드 |
+| `posts` | 모집글(= 팀): 팀장 · 공모전 이름 · 팀명 · 단계 · 조건 · 정원 · 직무(JSON) · 팀원(JSON) · 상태 · 블라인드 · 완료 시각(`done_at`) |
 | `apps` | 지원서: 모집글 · 지원자 · 직무 · 자기소개 · 상태(`st`) · 프로필 공유 여부 |
 | `reports` | 신고: 종류(post · user · msg) · 대상 · 신고자 · 사유 · 상태 · 처리 메모 |
-| `profiles` | 마이페이지 프로필 (소속 + 목록들 JSON) |
+| `profiles` | 마이페이지 프로필 (소속 + 목록들 JSON + 사진 파일 이름 `photo`) |
+| `reviews` | 후기: 프로젝트 · 쓴 사람 · 받은 사람 · 별점(1~5) · 내용. 같은 프로젝트에서 같은 사람에게 1개만 |
 | `team_nt` · `team_msgs` · `team_msg_ck` · `team_lib` · `team_vt` · `team_vt_pick` · `team_ev` · `team_av` | 팀채팅: 공지 · 채팅 · 확인 체크 · 자료 · 투표 · 투표 선택 · 일정 · 시간 조율 |
 | `team_editors` · `team_chat_block` | 수정 권한 받은 팀원 · 팀별 채팅 제한 |
-| `files` | 업로드 파일 정보 (실제 파일은 `uploads/` 폴더) |
+| `files` | 팀채팅 업로드 파일 정보 (실제 파일은 `uploads/` 폴더. 프로필 사진도 같은 폴더) |
 | `sessions` · `app_settings` | 로그인 세션 · 세션 비밀 키 |
 
 > 새 칸이 필요하면 `addCol("표", "칸", "TEXT")`. 기존 data.db를 안 지워도 칸이 생김.
@@ -59,7 +60,14 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
                ├─ 팀장 불합격 ─▶ r ── 지원자 확인 ─▶ rc
                └─ 지원 취소 ─────────────────────▶ x
                (참여 중에 팀장이 내보내면 ▶ k → 같은 팀에 다시 지원 못 함)
+               (팀장이 프로젝트 완료하면 남아 있던 w · p ▶ x)
 ```
+
+### 프로젝트 완료 (`done_at`)
+팀장이 완료하면 `done_at`에 시각 저장 + `status='closed'`. 그 뒤로는:
+- 지원 ✗ · 모집 다시 열기 ✗ · 모집글 삭제 ✗ · 팀원 내보내기 ✗ (팀원들의 기록과 후기가 깨지지 않게)
+- 팀채팅은 그대로 쓸 수 있음
+- 팀원끼리 후기 ✅ (`/api/reviews`)
 
 ### 회원 상태 `status`
 `active` 정상 · `suspended` 일시 정지(기간 끝나면 자동 해제) · `banned` 영구 차단 · `dormant` 휴면(90일 미접속, 로그인하면 풀림) · `withdrawn` 탈퇴(30일 보관) · `purged` 파기(이름 · 이메일 · 비밀번호 지움)
@@ -81,7 +89,11 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | `isMember(글, 아이디)` | 팀원인지 (팀장 또는 `st='a'`) |
 | `isLocal(req)` | 이 PC에서 직접 접속했는지 (관리자 로그인 허용 판단) |
 | `chatState(팀, 회원)` | 이 팀에서 채팅 가능한지 (`global` > `banned` > `muted` > `ok`) |
-| `profOf(아이디)` | 저장된 프로필 (없으면 빈 프로필) |
+| `profOf(아이디)` | 저장된 프로필 (없으면 빈 프로필). `photo` = 사진 버전 글자 (없으면 "") |
+| `photoExt(파일 내용)` | 파일 앞부분으로 진짜 png/jpg인지 확인 → `.png` / `.jpg` / `""` |
+| `ratingOf(아이디)` | 받은 별점 평균 (없으면 0) |
+| `canReceive(아이디)` | 후기를 받을 수 있는 회원인지 (탈퇴 · 파기 · 예시 팀원은 ✗) |
+| `ymd(시각)` | 한국 날짜 `"2026-12-01"` |
 | `str` · `isDate` · `isUrl` · `textList` | 입력값 정리 · 검사 |
 
 ---
@@ -103,11 +115,12 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | `GET /api/posts` | 누구나 | 게시판 목록 (블라인드는 작성자에게만, 탈퇴 회원 글은 숨김) |
 | `POST /api/posts` | 로그인 | 작성 → 작성자가 팀장 |
 | `PUT /api/posts/:id` | 팀장 | 수정 |
-| `DELETE /api/posts/:id` | 팀장 | 삭제 (지원서 · 팀채팅 · 첨부 파일까지) |
+| `DELETE /api/posts/:id` | 팀장 | 삭제 (지원서 · 팀채팅 · 첨부 파일까지). 완료된 프로젝트는 ✗ |
+| `POST /api/posts/:id/status` | 팀장 | 모집 마감 / 다시 열기 `{status: closed/open}`. 완료된 프로젝트는 ✗ |
 | `POST /api/posts/:id/apply` | 로그인 | 지원 `{role, intro, share}` → `st='w'` |
 | `POST /api/apps/:id/cancel` | 지원자 | 대기 중일 때 취소 → `x` |
 | `GET /api/my/apps` | 로그인 | 내가 지원한 목록 |
-| `GET /api/my/recv` | 로그인 | 내 팀에 온 대기 중 신청서 (+ 지원자 프로필) |
+| `GET /api/my/recv` | 로그인 | 내 팀에 온 대기 중 신청서 (+ 지원자 프로필 · 사진 버전 · 받은 별점 평균 `rt`) |
 | `POST /api/apps/:id/decide` | 팀장 | 합격/불합격 `{ok}` → `p` / `r` |
 | `POST /api/apps/:id/confirm` | 지원자 | 결과 확인. 합격이면 팀원 목록에 추가 → `a` |
 | `POST /api/apps/:id/skip` | 지원자 | 합격했지만 불참여 → `x` |
@@ -116,7 +129,14 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | 요청 | 누가 | 하는 일 |
 |---|---|---|
 | `GET /api/me/profile` | 로그인 | 내 프로필 |
-| `PUT /api/me/profile` | 로그인 | 프로필 통째로 저장 (길이 · 개수 제한, 포폴은 http(s) 링크만) |
+| `PUT /api/me/profile` | 로그인 | 프로필 통째로 저장 (길이 · 개수 제한, 포폴은 http(s) 링크만). 사진은 안 건드림 |
+| `POST /api/me/photo` | 로그인 | 프로필 사진 올리기 (본문에 파일 그대로, jpg · png, 5MB). 예전 사진 파일은 지움 |
+| `DELETE /api/me/photo` | 로그인 | 프로필 사진 지우기 |
+| `GET /api/photos/:uid` | 본인 · 그 사람이 '프로필 함께 보내기'로 지원한 팀의 팀장 | 사진 보기 |
+| `GET /api/my/done` | 로그인 | 내가 팀원이었던 완료된 프로젝트 (팀원 목록은 나 빼고, `can` = 후기 가능) |
+| `GET /api/my/reviews` | 로그인 | `{given: 내가 남긴 후기, recv: 받은 후기}` |
+| `POST /api/reviews` | 완료된 프로젝트의 팀원 | 후기 `{pid, to, s, t}` (나 자신 ✗, 같은 사람 두 번 ✗, 별점 1~5, 300자) |
+| `DELETE /api/reviews/:pid/:to` | 쓴 사람 | 내가 남긴 후기 삭제 |
 | `GET /api/report-reasons` | 누구나 | 신고 사유 목록 |
 | `POST /api/reports` | 로그인 | 모집글/회원 신고 |
 
@@ -138,7 +158,8 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | `POST …/avail` | 시간 조율 `{d, h}` 켜고 끄기 |
 | `DELETE …/:kind/:id` | 공지 · 자료 · 투표 · 일정 삭제 (`kind` = nt · lib · vt · ev) |
 | `POST …/members/:uid/editor` | 팀장: 수정 권한 `{on}` |
-| `POST …/members/:uid/kick` | 팀장: 내보내기 → `k` |
+| `POST …/members/:uid/kick` | 팀장: 내보내기 → `k` (완료된 프로젝트는 ✗) |
+| `POST …/done` | 팀장: 프로젝트 완료 (팀원이 1명 이상 있어야 함, 되돌릴 수 없음) |
 
 ### 관리자 (전부 관리자만)
 | 요청 | 하는 일 |
@@ -162,3 +183,4 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 - 세션 비밀 키는 코드에 없음. 처음 실행 때 만들어서 data.db에 보관 → **data.db는 절대 GitHub에 올리면 안 됨**
 - 공개하는 파일은 `index.html`, `css/`, `js/`, `logo.png`만. data.db · server.js는 주소로 못 엶
 - 업로드 파일은 확장자로 형식을 정하고, 팀원만 열 수 있음
+- 프로필 사진은 **파일 내용**으로 png/jpg인지 확인(`photoExt`)하고, 본인과 지원받은 팀장만 열 수 있음. 응답은 `no-cache`라 다른 계정으로 바꿔 로그인하면 브라우저도 다시 확인함

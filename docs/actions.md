@@ -114,7 +114,8 @@ case"awDel": S.prof.aw.splice(+d.i, 1); mpSaveProf("수상내역을 삭제했어
 | `cancelApp` → `cancelOk` | 대기 중인 지원 취소 |
 | `bsearch` · `bclr` · `bf` | 게시판 검색 · 초기화 · 단계 탭 |
 | `recruitOk` | 모집글 등록(`POST`) 또는 수정(`PUT`). 끝나면 그 글 상세로 이동 |
-| `edit` · `del` → `delOk` | 수정 화면 열기 · 삭제 확인 → 삭제 |
+| `edit` · `del` → `delOk` | 수정 화면 열기 · 삭제 확인 → 삭제 (완료된 프로젝트는 서버가 거절) |
+| `pStat` | 팀장: 모집 마감하기 / 다시 열기 (`d.v` = `closed` / `open`) → `POST /api/posts/:id/status` |
 | `report` → `reportOk` | 모집글/회원 신고 |
 
 **주요공모전**
@@ -152,4 +153,6 @@ case"awDel": S.prof.aw.splice(+d.i, 1); mpSaveProf("수상내역을 삭제했어
 | `confirm` | 합격 확인(→ 팀 합류) 또는 불합격 확인 |
 | `pv` | 받은 신청서 → 지원자 프로필 창 |
 | `recv` | 합격/불합격 결정 |
-| `rate` · `rvW` · `rvOk` · `rvDel` → `rvDelOk` | 후기 별점 · 쓰기 · 삭제 (아직 브라우저에만) |
+| `rate` · `rvW` · `rvOk` · `rvDel` → `rvDelOk` | 후기 별점 · 쓰기(`POST /api/reviews`) · 삭제(`DELETE /api/reviews/:pid/:to`). `d.u` = 받는 사람 ID |
+| `doneP` → `donePOk` | 팀장: 프로젝트 완료 확인 창 → `POST /api/teams/:pid/done` |
+| `phPick` · `phUp` · `phDel` | 프로필 사진 고르기 창 · 올리기(`POST /api/me/photo`, jpg·png 5MB) · 지우기 |
