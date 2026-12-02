@@ -2,13 +2,13 @@
 // 1) data.db가 예전 구조(posts.mem 칸이 있음)면 → 백업을 만들고 새 구조로 옮김 (migrate.js)
 // 2) data.db를 열고 외래 키 검사를 켬
 // 3) schema/ 폴더의 .sql 파일을 번호 순서대로 실행 (CREATE ... IF NOT EXISTS 라서 몇 번 실행해도 됨)
-// 4) 공모전이 하나도 없으면 기본 공모전을 넣음
+// 4) seed.js(공모전 전용 파일)에 적은 공모전 중 아직 안 넣은 것을 넣음
 //
 // 다른 DB 파일로 켜고 싶으면 환경변수 DB_FILE (예: 테스트용). 없으면 server.js 옆의 data.db
 const Database = require("better-sqlite3");
 const fs = require("fs");
 const path = require("path");
-const { seedContests } = require("./seed");
+const { addContests } = require("./seed");
 
 const DB_FILE = process.env.DB_FILE ? path.resolve(process.env.DB_FILE) : path.join(__dirname, "..", "data.db");
 const SCHEMA_DIR = path.join(__dirname, "schema");
@@ -29,6 +29,6 @@ if (isOldFormat(DB_FILE)) require("./migrate").migrate(DB_FILE, schemaSql());
 const db = new Database(DB_FILE);
 db.pragma("foreign_keys = ON"); // 없는 회원 · 모집글을 가리키는 기록을 막음 (SQLite는 연결마다 켜야 함)
 db.exec(schemaSql());
-seedContests(db);
+addContests(db);
 
 module.exports = { db, DB_FILE };

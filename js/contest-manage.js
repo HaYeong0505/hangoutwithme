@@ -28,13 +28,13 @@ return `<div><b>🙋 회원 등록 요청</b> <span class="m">처리 대기 ${op
 <p class="m" style="margin:10px 0 0">공모전 이름을 바꾸면 그 공모전으로 쓴 모집글도 새 이름으로 연결돼요. 삭제해도 모집글은 남고 공모전 이름만 보여요.</p>`}
 
 // cmForm(공모전 또는 null, 요청 또는 null) = 등록·수정 창. 요청에서 열면 이름·링크가 미리 채워짐
-function cmForm(c,rq){const v=c||{t:rq?rq.title:"",h:"",p:"",d:"",info:"",who:"",prize:"",sub:"",url:rq?rq.url:"",roles:[]};
+function cmForm(c,rq){const v=c||{t:rq?rq.title:"",h:"",p:"",d:"",info:"",who:"",prize:"",url:rq?rq.url:"",roles:[]};
 const f=(id,lab,val,ph,type)=>`<label for="${id}">${lab}</label><input id="${id}" ${type?`type="${type}"`:""} value="${E(val||"")}" placeholder="${ph}">`;
 openM(`<h3 style="margin:0 0 4px">${c?"공모전 수정":"새 공모전 등록"}</h3>${rq?`<p class="m" style="margin:0">${E(rq.uname)}님의 요청${rq.note?` · “${E(rq.note)}”`:""}</p>`:""}
 ${f("ct","공모전 이름 *",v.t,"예: 2026 대학생 광고 공모전")}${f("ch","주최",v.h,"예: 한국광고협회")}
 <div class="row" style="flex-wrap:nowrap;gap:12px"><div style="flex:1;min-width:0">${f("cp","접수 시작",v.p,"","date")}</div><div style="flex:1;min-width:0">${f("cd","마감 *",v.d,"","date")}</div></div>
 <label for="ci2">소개</label><textarea id="ci2" rows="3" maxlength="500" placeholder="공모전 내용을 짧게 (공고 문장을 그대로 복사하지 말고 요약해 주세요)">${E(v.info||"")}</textarea>
-${f("cw","참가 대상",v.who,"예: 대학생·대학원생 (팀 최대 4명)")}${f("cz","시상",v.prize,"예: 대상 300만원 · 우수상 100만원")}${f("cs2","제출물",v.sub,"예: 기획서(PDF) + 영상 시안")}
+${f("cw","참가 대상",v.who,"예: 대학생·대학원생 (팀 최대 4명)")}${f("cz","시상",v.prize,"예: 대상 300만원 · 우수상 100만원")}
 ${f("cu","공식 공고 링크",v.url,"https://…")}${f("cr2","참여 가능 직군 * (쉼표로 구분)",v.roles.join(", "),"예: 기획, 디자인, 영상")}
 <div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="cmSave" ${c?`data-id="${c.id}"`:""} ${rq?`data-req="${rq.id}"`:""}>${c?"저장":"등록"}</button></div>`,"620px")}
 
@@ -51,7 +51,7 @@ if(!title)return toast("공모전 이름을 적어 주세요.");if(!/^https?:\/\
 b.disabled=true;return api("/api/contest-reqs","POST",{title,url,note}).then(()=>{toast("요청을 보냈어요. 관리자가 확인하면 🔔 알림으로 알려 드려요.");cmReqM()}).catch(fail)}
 case"cmNew":return cmForm(null,d.req?reqOf(d.req):null);
 case"cmEd":return cmForm(C.find(x=>x.id===+d.id),null);
-case"cmSave":{const g=id=>$("#"+id).value.trim(),body={t:g("ct"),h:g("ch"),p:g("cp"),d:g("cd"),info:g("ci2"),who:g("cw"),prize:g("cz"),sub:g("cs2"),url:g("cu"),roles:g("cr2")};
+case"cmSave":{const g=id=>$("#"+id).value.trim(),body={t:g("ct"),h:g("ch"),p:g("cp"),d:g("cd"),info:g("ci2"),who:g("cw"),prize:g("cz"),url:g("cu"),roles:g("cr2")};
 if(!body.t||!body.d)return toast("공모전 이름과 마감일은 꼭 입력해 주세요.");if(!body.roles)return toast("참여 가능 직군을 적어 주세요.");
 if(d.req)body.reqId=+d.req;b.disabled=true;
 return api(d.id?`/api/admin/contests/${+d.id}`:"/api/admin/contests",d.id?"PUT":"POST",body).then(()=>cmDone(d.id?"공모전을 고쳤어요.":"공모전을 등록했어요."+(d.req?" 요청한 회원에게 알림을 보냈어요.":""))).catch(fail)}

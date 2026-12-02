@@ -27,7 +27,7 @@ return `<div class="in"><div style="display:flex;justify-content:space-between;a
 function pCDetail(q){const c=C.find(x=>x.id===+q);
 if(!c)return `<div class="in"><h2 class="pt">주요공모전</h2><div class="box"><p class="empty">없는 공모전이에요.</p><a class="btn o" href="#contest">목록으로</a></div></div>`;
 const ts=tOf(c.id),fl=ts.filter(t=>S.ctr==="전체"||t.need.includes(S.ctr)),closed=dn(c.d)<0;
-const info=[["주최",c.h],["접수 기간",(c.p?dot(c.p)+" ~ ":"~ ")+dot(c.d)],["참가 대상",c.who],["시상",c.prize],["제출물",c.sub]].filter(x=>x[1]);
+const info=[["주최",c.h],["접수 기간",(c.p?dot(c.p)+" ~ ":"~ ")+dot(c.d)],["참가 대상",c.who],["시상",c.prize]].filter(x=>x[1]);
 return `<div class="in"><p class="bc"><a href="#contest">주요공모전</a> › ${E(c.t)}</p>
 <div class="cb" style="background:${gi(c)}"><span>${E(c.h)} · <b>${dd(c.d)}</b></span><h2>${E(c.t)}</h2><span>접수 ${c.p?dot(c.p)+" ~ ":"~ "}${dot(c.d)}</span>
 <div class="row" style="margin-top:16px">${closed?"":`<button class="btn w" data-a="mkTeam" data-id="${c.id}">이 공모전으로 팀 만들기</button>`}${c.url?`<a class="btn" style="background:none;color:#fff;border-color:#fff" href="${E(c.url)}" target="_blank" rel="noopener">공모전 요강 보기 ↗</a>`:""}</div></div>

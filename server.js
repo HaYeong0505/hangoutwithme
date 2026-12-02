@@ -1308,6 +1308,7 @@ app.post("/api/admin/reports/:id/chat", requireAdmin, (req, res) => {
   if (u.role === "admin") return res.status(403).json({ error: "관리자 계정은 바꿀 수 없어요." });
   if (!["restore", "suspend", "ban"].includes(action)) return res.status(400).json({ error: "알 수 없는 작업이에요." });
   if (action === "suspend" && !SUSPEND_DAYS.includes(+days)) return res.status(400).json({ error: "정지 기간을 골라 주세요." });
+  if (action !== "restore" && !findPost(s.pid)) return res.status(400).json({ error: "신고가 일어난 팀이 삭제돼서 팀채팅 정지를 걸 수 없어요. '문제 없음(반려)'으로 닫거나, 필요하면 계정을 정지해 주세요." }); // [DB 구조] 없는 팀에는 정지 기록을 못 만듦
   const memo = String(note || "").trim() || (action === "ban" ? "이 팀채팅에서 채팅 권한 영구 박탈" : action === "suspend" ? `이 팀채팅에서 ${+days}일 채팅 정지` : "문제 없음");
   if (action === "ban") db.prepare("INSERT OR REPLACE INTO team_chat_block (pid,uid,status,reason,until,created_at) VALUES (?,?,'banned',?,NULL,?)").run(s.pid, u.id, memo, now());
   else if (action === "suspend") db.prepare("INSERT OR REPLACE INTO team_chat_block (pid,uid,status,reason,until,created_at) VALUES (?,?,'suspended',?,?,?)").run(s.pid, u.id, memo, daysLater(+days), now());

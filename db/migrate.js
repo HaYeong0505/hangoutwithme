@@ -10,14 +10,22 @@
 //   uname · owner_name 칸 없앰 (이름은 users에서 가져옴)
 // 옮기지 않는 것
 //   예시 모집글(팀장 없음)과 그 기록 · 없는 회원 · 없는 모집글을 가리키는 기록 · 예시 팀원
-//   등록된 공모전이 아닌 이름의 모집글은 "MTN 중소기업 광고 공모전"(없으면 첫 공모전)으로 연결
+//   등록된 공모전이 아닌 이름의 모집글은 첫 공모전으로 연결 (공모전이 하나도 없으면 아래 OLD_CONTESTS의 MTN을 만듦)
+//   OLD_CONTESTS = 예전 화면(data.js)에 적혀 있던 공모전 4개. 새 DB에는 안 넣고, 옮기는 글이 그 이름을 쓸 때만 만듦
 const Database = require("better-sqlite3");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { seedContests } = require("./seed");
+const { addContests } = require("./seed");
 
 const FALLBACK_CONTEST = "MTN 중소기업 광고 공모전";
+// [이름, 주최, 시작일, 마감일, 소개, 대상, 시상, 제출물, 링크, [직군]]
+const OLD_CONTESTS = [
+  ["MTN 중소기업 광고 공모전", "MTN", "2026-11-03", "2026-12-04", "중소기업 제품·서비스를 알리는 광고 아이디어와 15초 영상 시안을 공모합니다.", "대학생·대학원생 (팀 최대 4명)", "대상 300만원 · 최우수상 150만원 · 우수상 50만원", "광고 기획서(PDF 10장 이내) + 15초 영상 시안", "https://example.com/mtn", ["기획", "카피", "디자인", "영상"]],
+  ["서울 영상 공모전 밤로그", "서울시", "2026-10-27", "2026-11-27", "서울의 밤 풍경을 담은 1분 이내 숏폼 영상을 모집합니다.", "서울 소재 대학 재학생·휴학생 누구나", "대상 200만원 · 입선 10팀 각 20만원", "세로형 숏폼 영상(1분 이내, mp4)", "https://example.com/nightlog", ["기획", "영상"]],
+  ["AI 융합교육 플랫폼 챌린지", "교육부", "2026-11-10", "2026-12-18", "교육용 AI 서비스를 직접 구현해 발표하는 개발 공모전입니다.", "전국 대학생 (2~5인 팀)", "장관상 500만원 · 우수상 200만원 · 장려상 100만원", "동작하는 서비스 데모 + 발표 자료 + GitHub 저장소", "https://example.com/ai-edu", ["기획", "프론트", "백엔드"]],
+  ["연구재단 50주년 엠블럼 디자인", "한국연구재단", "2026-11-01", "2026-12-02", "재단 50주년을 기념하는 엠블럼 디자인을 공모합니다.", "제한 없음 (개인·팀 모두 가능)", "최우수 1점 300만원 · 우수 2점 각 100만원", "엠블럼 원본(AI) + 설명서(A4 1장)", "https://example.com/emblem", ["디자인"]],
+];
 const NOT_JOB = ["팀장", "팀원"];
 
 function migrate(file, schema) {
@@ -86,9 +94,16 @@ function copyAll(old, db, log) {
   // ── 2. 공모전
   for (const c of rows("contests")) put("contests", { id: c.id, t: c.t, h: S(c.h), p: S(c.p), d: S(c.d), info: S(c.info), who: S(c.who),
     prize: S(c.prize), sub: S(c.sub), url: S(c.url), roles: c.roles || "[]", created_at: c.created_at || now, updated_at: c.updated_at || now });
-  seedContests(db); // 예전 DB에 공모전 표가 없었으면 기본 공모전
+  addContests(db); // seed.js에 적어 둔 공모전
   const ctByName = new Map(db.prepare("SELECT t, id FROM contests").all().map(c => [c.t, c.id]));
-  const fallback = ctByName.get(FALLBACK_CONTEST) ?? db.prepare("SELECT id FROM contests ORDER BY id LIMIT 1").get().id;
+  // oldContest(이름) = 예전 화면에 있던 공모전이면 만들어서 번호를 돌려줌 (아니면 undefined)
+  const oldContest = name => {
+    const c = OLD_CONTESTS.find(x => x[0] === name); if (!c) return undefined;
+    const id = put("contests", { t: c[0], h: c[1], p: c[2], d: c[3], info: c[4], who: c[5], prize: c[6], sub: c[7], url: c[8], roles: JSON.stringify(c[9]), created_at: now, updated_at: now });
+    ctByName.set(name, id); return id;
+  };
+  // fallback() = 공모전 이름을 못 찾은 글을 연결할 곳: MTN → 첫 공모전 → 그것도 없으면 MTN을 만듦
+  const fallback = () => ctByName.get(FALLBACK_CONTEST) ?? ctByName.values().next().value ?? oldContest(FALLBACK_CONTEST);
   for (const r of rows("contest_reqs")) if (users.has(r.uid)) put("contest_reqs", { id: r.id, uid: r.uid, title: S(r.title), url: S(r.url), note: S(r.note),
     status: ["open", "done", "rejected"].includes(r.status) ? r.status : "open", admin_note: r.admin_note ?? null,
     contest_id: [...ctByName.values()].includes(r.contest_id) ? r.contest_id : null, created_at: r.created_at || now, handled_at: r.handled_at ?? null });
@@ -100,8 +115,8 @@ function copyAll(old, db, log) {
   for (const p of rows("posts")) {
     if (!p.owner) { examples++; continue; }                       // 예시 모집글은 옮기지 않음
     if (!users.has(p.owner)) { skip.posts = (skip.posts || 0) + 1; continue; }
-    let cid = ctByName.get(p.ctitle);
-    if (cid == null) { cid = fallback; moved.push(`#${p.id} "${p.name}" (공모전 "${p.ctitle}")`); }
+    let cid = ctByName.get(p.ctitle) ?? oldContest(p.ctitle);
+    if (cid == null) { cid = fallback(); moved.push(`#${p.id} "${p.name}" (공모전 "${p.ctitle}" → "${[...ctByName].find(([, id]) => id === cid)[0]}")`); }
     if (put("posts", { id: p.id, owner: p.owner, contest_id: cid, name: p.name || "(이름 없음)", lv: Math.min(3, Math.max(1, +p.lv || 1)),
       cond: S(p.cond), descr: S(p.descr), max: Math.min(10, Math.max(2, +p.max || 4)), status: p.status === "closed" ? "closed" : "open",
       blinded: p.blinded ? 1 : 0, blind_reason: p.blind_reason ?? null, done_at: p.done_at ?? null, created_at: p.created_at || now }) === null) continue;
@@ -162,7 +177,7 @@ function copyAll(old, db, log) {
     log.push(`${t}: ${oldCount(t)} → ${count[t] || 0}${skip[t] ? ` (규칙에 안 맞아 뺀 줄 ${skip[t]})` : ""}`);
   log.push(`팀원: team_members ${count.team_members || 0}줄 · 맡은 직무 ${count.member_roles || 0}줄 · 모집 직무 ${count.post_roles || 0}줄`);
   if (examples) log.push(`예시 모집글 ${examples}개는 옮기지 않음`);
-  for (const m of moved) log.push(`등록된 공모전이 아니라서 "${FALLBACK_CONTEST}"로 연결: ${m}`);
+  for (const m of moved) log.push(`등록된 공모전이 아니라서 다른 공모전으로 연결: ${m}`);
   const lost = Object.entries(skip).filter(([t]) => !["users", "contests", "posts", "apps", "invites", "reviews", "files", "team_msgs", "reports", "notices", "notis"].includes(t));
   if (lost.length) log.push("그 밖에 뺀 줄: " + lost.map(([t, n]) => `${t} ${n}`).join(", "));
 }
