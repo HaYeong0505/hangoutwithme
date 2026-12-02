@@ -106,7 +106,7 @@ case"cr":S.cr=d.v;break;
 case"ctr":S.ctr=d.v;break;
 case"mkTeam":{const c=C.find(x=>x.id===+d.id);S.edit=0;S.pre=c.t;if(!S.user)toast("로그인 후 모집글을 작성할 수 있어요.");location.hash="recruit";return}
 // ---- [게시판] 모집글 등록·수정(recruitOk) · 수정 화면 열기(edit) · 삭제(del → delOk) ----
-case"recruitOk":{const ctitle=$("#rcid").value.trim();if(!ctitle)return toast("대상 공모전을 입력해 주세요.");
+case"recruitOk":{const ctitle=$("#rcid").value.trim();if(!ctitle)return toast("대상 공모전을 골라 주세요.");
 const body={ctitle,name:$("#rname").value.trim(),lv:+$("#rlv").value,max:Math.max(2,+$("#rmax").value||4),cond:$("#rcond").value.trim(),desc:$("#rdesc").value.trim(),slots:rsSlots()}; // [모집 직무] 직무별 인원 · 다 구함 (최대 인원은 따로)
 if(!body.name||!body.cond||!body.slots.length)return toast("팀명, 모집 조건을 입력하고 모집 직무를 한 개 이상 체크해 주세요.");
 // 등록·수정 후에는 그 모집글 상세로 이동

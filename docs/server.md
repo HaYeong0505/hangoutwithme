@@ -38,24 +38,28 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 
 ## DB 표 (data.db)
 
+표 정의는 `db/schema/*.sql`, 전체 구조 · 규칙은 [db-design.md](db-design.md). `server.js`는 `const { db } = require("./db")`로 받아서 씀.
+
 | 표 | 내용 |
 |---|---|
 | `users` | 회원: 아이디 · 이름 · 이메일 · 비밀번호 해시 · 역할 · 상태 · 사유 · 정지 해제일 · 마지막 접속 · 채팅 상태 · `link_code`(고유 링크 8글자) |
-| `posts` | 모집글(= 팀): 팀장 · 공모전 이름 · 팀명 · 단계 · 조건 · 정원 · 직무(JSON) · `slots`(직무별 인원 · 다 구함 JSON, [roles.md](roles.md)) · 팀원(JSON) · 상태 · 블라인드 · 완료 시각(`done_at`) |
+| `posts` | 모집글(= 팀): 팀장(`owner`) · 공모전 번호(`contest_id`) · 팀명 · 단계 · 조건 · 팀 설명 · 정원(`max`) · 상태 · 블라인드 · 완료 시각(`done_at`) |
+| `post_roles` | 모집 직무: 직무 · 뽑을 인원 · 다 구함(`filled`) · 순서 ([roles.md](roles.md)) |
+| `team_members` · `member_roles` | 팀원 (팀장 포함) · 수정 권한(`can_edit`) / 팀원이 맡은 직무 (여러 개 가능) |
 | `apps` | 지원서: 모집글 · 지원자 · 직무 · 자기소개 · 상태(`st`) · 프로필 공유 여부 · `via`('invite'면 초대 수락으로 합류) |
+| `invites` | [초대] 팀장이 링크로 보낸 팀 초대: 팀 · 보낸/받은 사람 · 직무 · 30자 메시지 · 상태(w 대기 · a 수락 · d 거절 · c 취소 · x 무효) |
+| `reviews` | 후기: 프로젝트 · 쓴 사람 · 받은 사람 · 별점(1~5) · 내용. 같은 프로젝트에서 같은 사람에게 1개만 |
+| `contests` · `contest_reqs` | [공모전 관리] 주요공모전 목록 (관리자가 등록) · 회원 등록 요청 (open · done · rejected) |
 | `reports` | 신고: 종류(post · user · msg) · 대상 · 신고자 · 사유 · 상태 · 처리 메모 |
 | `profiles` | 마이페이지 프로필 (소속 + 목록들 JSON + 사진 파일 이름 `photo`) |
-| `reviews` | 후기: 프로젝트 · 쓴 사람 · 받은 사람 · 별점(1~5) · 내용. 같은 프로젝트에서 같은 사람에게 1개만 |
 | `notices` | 사이트 공지사항: 제목 · 내용 · 고정(`pin`) · 쓴 관리자 · 쓴/고친 시각 |
 | `notis` | 회원별 알림: 받는 사람 · 글자 · 누르면 갈 주소(`link`) · 읽음(`seen`). 한 사람당 최근 100개 |
 | `team_nt` · `team_msgs` · `team_msg_ck` · `team_lib` · `team_vt` · `team_vt_pick` · `team_ev` · `team_av` | 팀채팅: 공지 · 채팅 · 확인 체크 · 자료 · 투표 · 투표 선택 · 일정 · 시간 조율 |
-| `team_editors` · `team_chat_block` | 수정 권한 받은 팀원 · 팀별 채팅 제한 (`suspended` 기간 정지 + `until` / `banned` 영구. **관리자가 신고를 확인한 뒤에만 생김**) |
-| `invites` | [초대] 팀장이 링크로 보낸 팀 초대: 팀 · 보낸/받은 사람 · 직무 · 30자 메시지 · 상태(w 대기 · a 수락 · d 거절 · c 취소 · x 무효) |
-| `contests` · `contest_reqs` | [공모전 관리] 주요공모전 목록 (관리자가 등록) · 회원 등록 요청 (open · done · rejected) |
+| `team_chat_block` | 팀별 채팅 제한 (`suspended` 기간 정지 + `until` / `banned` 영구. **관리자가 신고를 확인한 뒤에만 생김**) |
 | `files` | 팀채팅 업로드 파일 정보 (실제 파일은 `uploads/` 폴더. 프로필 사진도 같은 폴더) |
 | `sessions` · `app_settings` | 로그인 세션 · 세션 비밀 키 |
 
-> 새 칸이 필요하면 `addCol("표", "칸", "TEXT")`. 기존 data.db를 안 지워도 칸이 생김.
+> 이름(작성자 · 지원자 · 채팅 쓴 사람)은 모두 `users.name`에서 가져옴. 새 표 · 칸은 `db/schema/`에 추가 ([db-design.md](db-design.md) 맨 아래).
 
 ### 지원 상태 `st` 흐름
 ```
@@ -83,15 +87,18 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 
 | 함수 | 하는 일 |
 |---|---|
-| `findUser` · `findPost` · `findApp` | 번호/아이디로 한 줄 찾기 |
+| `findUser` · `findPost` · `findApp` | 번호/아이디로 한 줄 찾기. `findPost`는 `POST_SQL`로 공모전 이름(`ctitle`) · 팀장 이름(`owner_name`) · 팀원 수(`cnt`) · 공모전 마감일(`cdeadline`)을 붙여 줌. `findApp`은 지원자 이름(`uname`) |
 | `pub(회원)` | 화면에 보낼 회원 정보 (비밀번호 해시 빼고) |
-| `postOut(글, 보는 사람)` | DB 모집글 → 화면 모양. 팀원 JSON을 `"이름(직무)"` 글자로, `mine` 붙이기 |
-| `readPostBody(내용, 지금 최대 인원)` | 모집글 작성·수정 값 검사. `slots`가 오면 직무 목록을 여기서 만듦. 최대 인원 `max`는 직무별 인원과 따로 받음 (한 사람이 여러 직무 가능) |
-| `slotsOf(글)` · `openRole(글, 직무)` | [모집 직무] 직무별 인원 · 다 구함 / 아직 뽑는 직무인지 (지원 · 초대 때 검사) |
+| `memOf(글)` | 팀원 목록 `[{uid, n, roles, r "기획·디자인", lead, editor}]` (팀장 먼저) |
+| `teamSize(팀)` · `inTeam(글, 아이디)` · `addMember(팀, 아이디, [직무])` | 팀원 수 · 팀원인지 · 팀원으로 넣기 |
+| `postOut(글, 보는 사람)` | DB 모집글 → 화면 모양 (예전과 같은 모양: `need` · `slots` · `mem ["이름(직무)"]` + 공모전 번호 `cid`) |
+| `readPostBody(내용, 지금 최대 인원)` | 모집글 작성·수정 값 검사. **등록된 공모전 이름만** 받아서 `contest_id`로 바꿈. 최대 인원 `max`는 직무별 인원과 따로 |
+| `slotsOf(글)` · `needOf(글)` · `openRole(글, 직무)` · `setSlots(팀, slots)` | [모집 직무] 직무별 인원 · 다 구함 / 직무 이름만 / 아직 뽑는 직무인지 / 통째로 바꾸기 |
+| `deletePost(글)` · `postPeople(글)` | 모집글 지우기 (업로드 파일도) / 알릴 사람 (팀원 · 대기 중 지원자 · 초대받은 사람) |
 | `withdraw(아이디, 사유)` | 탈퇴 처리 + 진행 중 지원 취소 |
 | `purgeUser(아이디)` | 개인정보 파기 (기록은 "탈퇴한 회원"으로 남김) |
 | `sweep()` | 상태 자동 정리 |
-| `isMember(글, 아이디)` | 팀원인지 (팀장 또는 `st='a'`) |
+| `isMember(글, 아이디)` | 팀원인지 (`team_members`에 있는지) |
 | `isLocal(req)` | 이 PC에서 직접 접속했는지 (관리자 로그인 허용 판단) |
 | `chatState(팀, 회원)` | 이 팀에서 채팅 가능한지 (`global` > `banned` > `suspended` > `ok`). 기간 정지가 지났으면 여기서 자동으로 풂 |
 | `chatUntil(팀, 아이디)` | 기간 정지가 풀리는 시각 (아니면 "") |
@@ -102,10 +109,10 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | `profOf(아이디)` | 저장된 프로필 (없으면 빈 프로필). `photo` = 사진 버전 글자 (없으면 "") |
 | `photoExt(파일 내용)` | 파일 앞부분으로 진짜 png/jpg인지 확인 → `.png` / `.jpg` / `""` |
 | `ratingOf(아이디)` | 받은 별점 평균 (없으면 0) |
-| `canReceive(아이디)` | 후기를 받을 수 있는 회원인지 (탈퇴 · 파기 · 예시 팀원은 ✗) |
+| `canReceive(아이디)` | 후기를 받을 수 있는 회원인지 (탈퇴 · 파기 ✗) |
 | `ymd(시각)` | 한국 날짜 `"2026-12-01"` |
 | `str` · `isDate` · `isUrl` · `textList` | 입력값 정리 · 검사 |
-| `notify(아이디, 글자, 주소)` ⭐ | 알림 하나 만들기. 예시 팀원 · 탈퇴 · 파기 회원은 건너뜀. 언제 쓰는지는 [notice.md](notice.md) |
+| `notify(아이디, 글자, 주소)` ⭐ | 알림 하나 만들기. 탈퇴 · 파기 회원은 건너뜀. 언제 쓰는지는 [notice.md](notice.md) |
 | `tn(모집글)` | 알림에 쓰는 팀 이름 `"[밤산책 필름]"` |
 | `noticeOut` · `readNotice` | 공지 → 화면 모양 / 공지 쓰기 값 정리 (제목 100자 · 내용 2000자) |
 
@@ -210,7 +217,7 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | `GET /api/admin/reports?status=` | 신고 목록 |
 | `POST /api/admin/reports/:id` | 신고 상태 `{status, note}` |
 | `POST /api/admin/reports/:id/chat` | 채팅 신고 처리 `{action: restore(반려) / suspend + days(1·3·7·30) / ban(영구), note}` (그 팀에만 적용, 같은 팀 · 같은 회원 신고도 함께 처리) |
-| `POST /api/admin/contests` · `PUT …/:id` · `DELETE …/:id` | 공모전 등록(`reqId`가 있으면 그 요청을 '등록함' + 요청자에게 🔔) · 수정(이름 바꾸면 모집글 `ctitle`도 바꿈) · 삭제 |
+| `POST /api/admin/contests` · `PUT …/:id` · `DELETE …/:id` | 공모전 등록(`reqId`가 있으면 그 요청을 '등록함' + 요청자에게 🔔) · 수정 · 삭제(**그 공모전의 모집글도 같이 삭제** + 관련된 사람에게 🔔, 답 `{ok, posts: 지운 모집글 수}`) |
 | `GET /api/admin/contest-reqs` · `POST …/:id/reject` | 등록 요청 목록 · 반려 `{note}` (요청자에게 🔔) |
 
 ---

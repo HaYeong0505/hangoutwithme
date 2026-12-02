@@ -27,7 +27,7 @@
 t.slots = [{r:"기획", n:2, done:true}, {r:"디자인", n:1, done:false}]
 // r 직무 · n 뽑을 인원 · done 다 구함
 ```
-> 예전에 만든 글은 서버를 켤 때 **직무마다 1명 · 모집 중**으로 자동 채워짐. 최대 인원은 그대로.
+> 직무 정보는 서버의 `post_roles` 표에 저장됨 ([db-design.md](db-design.md)).
 
 ---
 
@@ -70,9 +70,10 @@ actions.js의 `act`가 **`rs`로 시작하는 이름**을 여기로 넘김.
 
 | | |
 |---|---|
-| `posts.slots` | 새 칸 (JSON). `addCol`로 추가 + 예전 글 채우기 |
-| `readPostBody` | `slots`가 오면 직무 이름 정리 · 중복 제거 · 인원 1~9 검사 → `need`를 여기서 만듦. `max`(2~10)는 따로 받음 (안 보내면 수정은 지금 값 그대로, 새 글은 4. 직무 인원으로 계산하지 않음). `slots` 없이 예전처럼 `need` + `max`로 보내도 됨 |
-| `slotsOf(글)` · `openRole(글, 직무)` | 직무별 인원 / 아직 뽑는 직무인지 |
+| `post_roles` 표 | 직무 · 인원(`headcount`) · 다 구함(`filled`) · 순서(`sort`). 화면에는 예전처럼 `slots [{r, n, done}]`로 보냄 ([db-design.md](db-design.md)) |
+| 팀원이 맡은 직무 | `member_roles` 표. 한 사람이 여러 개 가능 → 화면에는 `"이름(기획·디자인)"` (`joinedOf`가 `·`로 나눠서 셈) |
+| `readPostBody` | `slots`가 오면 직무 이름 정리 · 중복 제거 · 인원 1~9 검사 → `setSlots`로 `post_roles`에 저장. `max`(2~10)는 따로 받음 (안 보내면 수정은 지금 값 그대로, 새 글은 4. 직무 인원으로 계산하지 않음). `slots` 없이 예전처럼 `need` + `max`로 보내도 됨 |
+| `slotsOf(글)` · `needOf(글)` · `openRole(글, 직무)` · `setSlots(팀, slots)` | 직무별 인원 / 직무 이름만 / 아직 뽑는 직무인지 / 통째로 바꾸기 |
 | 지원 `POST /api/posts/:id/apply` | 다 구한 직무로 지원하면 400 "○○ 직무는 모집이 끝났어요" |
 | 초대 `POST /api/teams/:pid/invites` | 다 구한 직무로 초대하면 400 |
 | `inviteTeams` | 링크 화면의 팀 목록 `need`에 아직 뽑는 직무만 |

@@ -11,3 +11,4 @@ uploads/
 Thumbs.db
 .vscode/
 *.log
+data.db.new

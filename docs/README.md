@@ -61,12 +61,13 @@ index.html  뼈대만 있음                          Express 웹 서버
 
 ## DB 설계
 
-[db-design.md](db-design.md) — 표 설계 **초안** (아직 적용 안 함) · SQL: [db-schema-draft.sql](db-schema-draft.sql)
+[db-design.md](db-design.md) — 표 구조 · 규칙 · 예전 data.db 자동 변환. 표 정의(SQL)는 `db/schema/` 폴더
 
 ---
 
 ## 새 기능 만들 때 순서
 
+0. **표가 필요하면**: `db/schema/`의 해당 .sql 파일에 추가 ([db-design.md](db-design.md) 맨 아래)
 1. **서버**: `server.js`에 `app.post("/api/...")` 추가 (API 담당과 상의)
 2. **버튼**: 내 `page-*.js` 화면 HTML에 `<button data-a="새이름">` 추가
 3. **동작**: `actions.js`의 `act` 안에 `case"새이름":` 추가 → `send(...)`로 서버 요청

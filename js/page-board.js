@@ -62,7 +62,8 @@ ${others.length?`<section class="sec"><div class="tit"><span style="margin:0;fon
 function pRecruit(){if(!S.user)return need("모집글 작성");
 const t=S.edit?TM.find(x=>x.id===S.edit):null,c=t?ctOf(t):null;
 return `<div class="in" style="max-width:920px"><h2 class="pt">${t?"모집글 수정":"모집글 작성"}</h2><div class="box" style="padding:28px 32px">
-<label for="rcid">대상 공모전</label><input id="rcid" list="clist" placeholder="예: MTN 중소기업 광고 공모전" autocomplete="off" value="${c?E(c.t):E(S.pre)}"><datalist id="clist">${C.map(x=>`<option value="${E(x.t)}">`).join("")}</datalist>
+<label for="rcid">대상 공모전</label><select id="rcid" style="width:100%"><option value="">공모전을 골라 주세요</option>${C.map(x=>`<option value="${E(x.t)}" ${(c?c.t:S.pre)===x.t?"selected":""}>${E(x.t)}</option>`).join("")}</select>
+<p class="m" style="margin:4px 0 0">주요공모전에 등록된 공모전만 고를 수 있어요. 찾는 공모전이 없으면 <a class="red" href="#contest">주요공모전</a>에서 등록을 요청해 주세요.</p>
 <label for="rname">팀명</label><input id="rname" placeholder="예: 챌린지 메이커스" value="${t?E(t.name):""}">
 <div class="row" style="flex-wrap:nowrap;gap:16px">
   <div style="flex:1;min-width:0"><label for="rlv">참여 수준</label><select id="rlv" style="width:100%">${[1,2,3].map(n=>`<option value="${n}" ${t&&t.lv===n?"selected":""}>${LV[n]}</option>`).join("")}</select></div>
