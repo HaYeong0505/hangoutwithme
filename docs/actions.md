@@ -110,7 +110,7 @@ case"awDel": S.prof.aw.splice(+d.i, 1); mpSaveProf("수상내역을 삭제했어
 | 이름 | 하는 일 |
 |---|---|
 | `login` · `join` · `am` | 로그인/회원가입 창 열기 · 탭 바꾸기 |
-| `authOk` | 입력 검사 → `/api/login` 또는 `/api/signup` → `S.user`에 넣고 `loadAll()` |
+| `authOk` | 입력 검사(회원가입은 `account.js`의 `signupError()`) → `/api/login` 또는 `/api/signup` → `S.user`에 넣고 `loadAll()` |
 | `logout` | 서버 세션 지우기 + 화면 상태 비우기 → 홈 |
 | `quit` → `quitOk` | 탈퇴 창 → 비밀번호 확인 → `DELETE /api/me` |
 | `close` | 창 닫기 |

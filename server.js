@@ -244,11 +244,22 @@ const requireAdmin = (req, res, next) => requireUser(req, res, () => {
 const fmt = iso => iso ? new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) : "";
 
 // ===== 회원 =====
-// 회원가입: 아이디 중복 확인 → 비밀번호 암호화(bcrypt) → 저장 → 바로 로그인 상태로
+// [가입 검사] 회원가입 · 내 정보 수정 · 비밀번호 변경이 같이 쓰는 규칙 (화면 쪽 js/account.js의 규칙과 같게)
+const ID_RE = /^[A-Za-z0-9]{4,16}$/; // 아이디: 영문 · 숫자 4~16자
+const PW_MIN = 6, PW_MAX = 12; // 비밀번호 6~12자 (account.js의 PW_MIN · PW_MAX와 같게)
+const pwOk = pw => typeof pw === "string" && pw.length >= PW_MIN && pw.length <= PW_MAX;
+const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+// emailTaken(이메일, 내 아이디) = 다른 회원이 이미 쓰는 이메일인지 (대소문자 무시, 개인정보가 파기된 회원은 빼고)
+const emailTaken = (email, me = "") => !!db.prepare("SELECT 1 FROM users WHERE LOWER(email)=LOWER(?) AND id<>? AND status<>'purged'").get(email, me);
+// 회원가입: 입력 검사 → 아이디 · 이메일 중복 확인 → 비밀번호 암호화(bcrypt) → 저장 → 바로 로그인 상태로
 app.post("/api/signup", async (req, res) => {
-  const { id, pw, name, email } = req.body;
+  const b = req.body || {}, id = str(b.id, 40), pw = b.pw, name = str(b.name, 20), email = str(b.email, 100);
   if (!id || !pw || !name || !email) return res.status(400).json({ error: "모든 항목을 입력해 주세요." });
-  if (findUser(id)) return res.status(409).json({ error: "이미 사용 중인 ID예요." });
+  if (!ID_RE.test(id)) return res.status(400).json({ error: "아이디는 영문 · 숫자 4~16자로 해 주세요." });
+  if (!pwOk(pw)) return res.status(400).json({ error: `비밀번호는 ${PW_MIN}~${PW_MAX}자로 해 주세요.` });
+  if (!isEmail(email)) return res.status(400).json({ error: "이메일 주소를 확인해 주세요. (예: name@example.com)" });
+  if (db.prepare("SELECT 1 FROM users WHERE LOWER(id)=LOWER(?)").get(id)) return res.status(409).json({ error: "이미 사용 중인 ID예요." }); // Admin · ADMIN 처럼 대소문자만 다른 아이디도 막음
+  if (emailTaken(email)) return res.status(409).json({ error: "이미 가입된 이메일이에요." });
   const hash = await bcrypt.hash(pw, 10);
   const code = newCode(); // [초대] 고유 링크 코드
   db.prepare("INSERT INTO users (id,name,email,hash,role,status,last_login,created_at,link_code) VALUES (?,?,?,?, 'user','active',?,?,?)")
@@ -313,14 +324,14 @@ function withdraw(id, reason) {
 
 // ===== [내 계정] 내 정보 수정 · 비밀번호 변경 (마이페이지 개인 프로필, js/account.js) =====
 // 둘 다 지금 비밀번호를 다시 확인함. 아이디는 바꿀 수 없음
-const PW_MIN = 6; // 새 비밀번호 최소 글자 수 (account.js의 PW_MIN과 같게)
-const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+// PW_MIN · PW_MAX · pwOk · isEmail · emailTaken은 위 [가입 검사]에 있음
 // 내 정보 수정 {name(20자), email(100자), pw} → 바뀐 내 정보
 app.put("/api/me/info", requireUser, async (req, res) => {
   const { pw } = req.body || {}, name = str((req.body || {}).name, 20), email = str((req.body || {}).email, 100);
   if (!name) return res.status(400).json({ error: "이름을 입력해 주세요." });
   if (!isEmail(email)) return res.status(400).json({ error: "이메일 주소를 확인해 주세요. (예: name@example.com)" });
   if (!pw || !(await bcrypt.compare(String(pw), req.user.hash))) return res.status(401).json({ error: "지금 비밀번호가 틀렸어요." });
+  if (email.toLowerCase() !== String(req.user.email || "").toLowerCase() && emailTaken(email, req.user.id)) return res.status(409).json({ error: "다른 회원이 이미 쓰는 이메일이에요." }); // [가입 검사] 이메일을 바꿀 때만 확인
   db.prepare("UPDATE users SET name=?, email=? WHERE id=?").run(name, email, req.user.id);
   res.json(pub(findUser(req.user.id)));
 });
@@ -328,8 +339,7 @@ app.put("/api/me/info", requireUser, async (req, res) => {
 app.post("/api/me/pw", requireUser, async (req, res) => {
   const { cur, pw } = req.body || {};
   if (!cur || !(await bcrypt.compare(String(cur), req.user.hash))) return res.status(401).json({ error: "지금 비밀번호가 틀렸어요." });
-  if (typeof pw !== "string" || pw.length < PW_MIN) return res.status(400).json({ error: `새 비밀번호는 ${PW_MIN}자 이상으로 해 주세요.` });
-  if (Buffer.byteLength(pw) > 72) return res.status(400).json({ error: "새 비밀번호가 너무 길어요." }); // bcrypt는 72바이트까지만 씀
+  if (!pwOk(pw)) return res.status(400).json({ error: `새 비밀번호는 ${PW_MIN}~${PW_MAX}자로 해 주세요.` }); // [가입 검사] 가입할 때와 같은 규칙
   if (pw === cur) return res.status(400).json({ error: "지금과 다른 비밀번호로 해 주세요." });
   db.prepare("UPDATE users SET hash=? WHERE id=?").run(await bcrypt.hash(pw, 10), req.user.id);
   db.prepare("DELETE FROM sessions WHERE sid<>? AND json_extract(sess,'$.uid')=?").run(req.sessionID, req.user.id);

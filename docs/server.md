@@ -123,13 +123,13 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 ### 회원
 | 요청 | 누가 | 하는 일 |
 |---|---|---|
-| `POST /api/signup` | 누구나 | 가입 `{id, pw, name, email}` → 바로 로그인 |
+| `POST /api/signup` | 누구나 | 가입 `{id, pw, name, email}` → 바로 로그인. **[가입 검사]** 아이디 영문 · 숫자 4~16자 / 비밀번호 6~12자 / 이메일 형식 → 400, 아이디(대소문자 무시) · 이메일 중복 → 409 |
 | `POST /api/login` | 누구나 | 로그인 `{id, pw}`. 정지 · 차단 · 탈퇴면 거절, 휴면이면 풀어 줌 |
 | `GET /api/me` | 누구나 | 지금 로그인한 사람 (안 했으면 401) |
 | `POST /api/logout` | 누구나 | 로그아웃 |
 | `DELETE /api/me` | 로그인 | 탈퇴 `{pw}` |
-| `PUT /api/me/info` | 로그인 | 내 정보 수정 `{name, email, pw}` → 바뀐 내 정보 ([account.md](account.md)) |
-| `POST /api/me/pw` | 로그인 | 비밀번호 변경 `{cur, pw}` (6자 이상). 다른 기기 로그아웃 + 🔔 |
+| `PUT /api/me/info` | 로그인 | 내 정보 수정 `{name, email, pw}` → 바뀐 내 정보 ([account.md](account.md)). 다른 회원이 쓰는 이메일로 바꾸면 409 |
+| `POST /api/me/pw` | 로그인 | 비밀번호 변경 `{cur, pw}` (6~12자). 다른 기기 로그아웃 + 🔔 |
 
 ### 모집글 · 지원
 | 요청 | 누가 | 하는 일 |

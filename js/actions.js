@@ -3,7 +3,7 @@
 // openM(HTML, 너비) = 가운데 팝업 창 열기 / closeM() = 닫기
 function openM(h,w){$("#bx").innerHTML=h;$("#bx").style.maxWidth=w||"";$("#md").classList.add("on")}const closeM=()=>$("#md").classList.remove("on");
 // authM() = 로그인/회원가입 창 (S.am이 "up"이면 이메일·이름 칸이 더 나옴)
-function authM(){const up=S.am==="up";openM(`<div class="tabs" style="margin:0 0 8px"><button class="${up?"":"on"}" data-a="am" data-v="in">로그인</button><button class="${up?"on":""}" data-a="am" data-v="up">회원가입</button></div>${up?`<label for="ae">이메일</label><input id="ae" type="email"><label for="an">이름</label><input id="an">`:""}<label for="aid">ID</label><input id="aid"><label for="apw">비밀번호</label><input id="apw" type="password">
+function authM(){const up=S.am==="up";openM(`<div class="tabs" style="margin:0 0 8px"><button class="${up?"":"on"}" data-a="am" data-v="in">로그인</button><button class="${up?"on":""}" data-a="am" data-v="up">회원가입</button></div>${up?`<label for="ae">이메일</label><input id="ae" type="email" maxlength="100" placeholder="name@example.com"><label for="an">이름</label><input id="an" maxlength="20">`:""}<label for="aid">ID</label><input id="aid"${up?` maxlength="16" placeholder="영문 · 숫자 4~16자"`:""}><label for="apw">비밀번호</label><input id="apw" type="password"${up?` placeholder="${PW_MIN}~${PW_MAX}자" autocomplete="new-password"`:""}>${up?`<label for="apw2">비밀번호 확인</label><input id="apw2" type="password" autocomplete="new-password">`:""/* [가입 검사] 안내 문구 · 비밀번호 확인 칸 */}
 <div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="authOk">${up?"가입하기":"로그인"}</button></div>`)}
 // [게시판 파트] 지원 모달: 희망 직무 + 자기소개서 (r = 상세 화면에서 누른 직무를 미리 선택)
 function applyM(id,r){const t=TM.find(x=>x.id===id),c=ctOf(t);openM(`<p class="m" style="margin:0">${E(c.t)}</p><h3 style="margin:0 0 2px">${E(t.name)} 지원하기</h3><p class="m" style="margin:0"><span class="lv l${t.lv}">${LV[t.lv]}</span> ${E(t.cond)}</p>
@@ -80,7 +80,7 @@ case"sl":{const t=document.getElementById(d.k);if(t)t.scrollBy({left:+d.v*t.clie
 case"am":S.am=d.v;return authM();
 // 로그인/회원가입: 서버(/api/login, /api/signup)에 확인을 요청하고, 성공하면 서버가 돌려준 사용자 정보로 로그인 상태를 만듦
 case"authOk":{const id=$("#aid").value.trim(),pw=$("#apw").value,up=S.am==="up";if(!id||!pw)return toast("ID와 비밀번호를 입력해 주세요.");
-const body={id,pw};if(up){body.name=$("#an").value.trim();body.email=$("#ae").value.trim();if(!body.name||!body.email)return toast("이메일과 이름을 입력해 주세요.")}
+const body={id,pw};if(up){body.name=$("#an").value.trim();body.email=$("#ae").value.trim();if(!body.name||!body.email)return toast("이메일과 이름을 입력해 주세요.");const bad=signupError(id,pw,$("#apw2").value,body.email);if(bad)return toast(bad)/* [가입 검사] account.js */}
 b.disabled=true;
 api(up?"/api/signup":"/api/login","POST",body).then(u=>{S.user=u;clearUserCache();closeM();toast(up?"가입이 완료됐어요.":u.wasDormant?"휴면 상태가 해제됐어요. 다시 오신 걸 환영해요!":"로그인했어요.");loadAll()}).catch(e=>{b.disabled=false;toast(e.message)});
 return}

@@ -43,7 +43,7 @@ setInterval(()=>{if(S.user&&location.hash==="#team"&&document.visibilityState===
 // Enter 키를 눌렀을 때: 채팅 보내기 · 로그인 창 · 탈퇴 창 · 관리자 검색 · 게시판 검색
 document.addEventListener("keydown",e=>{if(e.key!=="Enter")return;const id=e.target.id;
 if(id==="ci")act("send",e.target);
-else if(["aid","apw","ae","an"].includes(id)){const b=$('[data-a="authOk"]');if(b&&!b.disabled)act("authOk",b)}
+else if(["aid","apw","apw2","ae","an"].includes(id)){const b=$('[data-a="authOk"]');if(b&&!b.disabled)act("authOk",b)}
 else if(id==="qpw"){const b=$('[data-a="quitOk"]');if(b&&!b.disabled)act("quitOk",b)}
 else if(id==="aq")act("admSearch",e.target);else if(id==="apq")act("admPSearch",e.target)
 else if(id==="bq")act("bsearch",e.target)}); // [게시판] 검색어 Enter
