@@ -102,7 +102,7 @@ case"awDel": S.prof.aw.splice(+d.i, 1); mpSaveProf("수상내역을 삭제했어
 - `break`로 끝나면 → 맨 아래 `render()`로 다시 그림 / `return`으로 끝나면 → 안 그림 (창을 열었거나, 요청이 끝나면 알아서 그려질 때)
 - `adm`으로 시작하는 이름은 `page-admin.js`의 `admAct()`로 넘김
 - `nx`로 시작하는 이름(📢 🔔 · 공지 관리)은 `notice.js`의 `nxAct()`로 넘김
-- `iv`(초대) → `invite.js`의 `ivAct()` · `cm`(공모전 관리) → `contest-manage.js`의 `cmAct()` · `ds`(대시보드) → `dashboard.js`의 `dsAct()` · `rs`(모집 직무) → `roles.js`의 `rsAct()`
+- `iv`(초대) → `invite.js`의 `ivAct()` · `cm`(공모전 관리) → `contest-manage.js`의 `cmAct()` · `ds`(대시보드) → `dashboard.js`의 `dsAct()` · `rs`(모집 직무) → `roles.js`의 `rsAct()` · `ac`(내 계정) → `account.js`의 `acAct()`
 
 ### case 목록
 

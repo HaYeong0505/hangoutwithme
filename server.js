@@ -278,6 +278,32 @@ function withdraw(id, reason) {
   db.prepare("UPDATE apps SET st='x', updated_at=? WHERE uid=? AND st IN ('w','p')").run(now(), id); // 진행 중인 지원은 취소
 }
 
+// ===== [내 계정] 내 정보 수정 · 비밀번호 변경 (마이페이지 개인 프로필, js/account.js) =====
+// 둘 다 지금 비밀번호를 다시 확인함. 아이디는 바꿀 수 없음
+const PW_MIN = 6; // 새 비밀번호 최소 글자 수 (account.js의 PW_MIN과 같게)
+const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+// 내 정보 수정 {name(20자), email(100자), pw} → 바뀐 내 정보
+app.put("/api/me/info", requireUser, async (req, res) => {
+  const { pw } = req.body || {}, name = str((req.body || {}).name, 20), email = str((req.body || {}).email, 100);
+  if (!name) return res.status(400).json({ error: "이름을 입력해 주세요." });
+  if (!isEmail(email)) return res.status(400).json({ error: "이메일 주소를 확인해 주세요. (예: name@example.com)" });
+  if (!pw || !(await bcrypt.compare(String(pw), req.user.hash))) return res.status(401).json({ error: "지금 비밀번호가 틀렸어요." });
+  db.prepare("UPDATE users SET name=?, email=? WHERE id=?").run(name, email, req.user.id);
+  res.json(pub(findUser(req.user.id)));
+});
+// 비밀번호 변경 {cur, pw} → 다른 기기의 로그인(세션)은 끊고, 지금 쓰는 기기는 그대로 + 🔔 알림
+app.post("/api/me/pw", requireUser, async (req, res) => {
+  const { cur, pw } = req.body || {};
+  if (!cur || !(await bcrypt.compare(String(cur), req.user.hash))) return res.status(401).json({ error: "지금 비밀번호가 틀렸어요." });
+  if (typeof pw !== "string" || pw.length < PW_MIN) return res.status(400).json({ error: `새 비밀번호는 ${PW_MIN}자 이상으로 해 주세요.` });
+  if (Buffer.byteLength(pw) > 72) return res.status(400).json({ error: "새 비밀번호가 너무 길어요." }); // bcrypt는 72바이트까지만 씀
+  if (pw === cur) return res.status(400).json({ error: "지금과 다른 비밀번호로 해 주세요." });
+  db.prepare("UPDATE users SET hash=? WHERE id=?").run(await bcrypt.hash(pw, 10), req.user.id);
+  db.prepare("DELETE FROM sessions WHERE sid<>? AND json_extract(sess,'$.uid')=?").run(req.sessionID, req.user.id);
+  notify(req.user.id, "비밀번호가 바뀌었어요. 내가 바꾼 게 아니라면 바로 관리자에게 알려 주세요.", "");
+  res.json({ ok: true });
+});
+
 // ===== 모집글 =====
 // 탈퇴한 회원의 모집글은 게시판에서 숨김
 const VISIBLE = `(SELECT status FROM users WHERE id=p.owner) NOT IN ('withdrawn','purged')`;

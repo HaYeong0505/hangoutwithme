@@ -70,6 +70,7 @@ if(a.startsWith("nx"))return nxAct(a,b); // [공지·알림] 📢 🔔 · 공지
 if(a.startsWith("iv"))return ivAct(a,b); // [초대] 고유 링크 · 팀 초대 · 수락/거절은 invite.js에서 처리
 if(a.startsWith("cm"))return cmAct(a,b); // [공모전 관리] 관리자 공모전 등록 · 회원 등록 요청은 contest-manage.js에서 처리
 if(a.startsWith("ds"))return dsAct(a,b); // [대시보드] 마이페이지 대시보드는 dashboard.js에서 처리
+if(a.startsWith("ac"))return acAct(a,b); // [내 계정] 내 정보 수정 · 비밀번호 변경은 account.js에서 처리
 if(a.startsWith("rs"))return rsAct(a,b); // [모집 직무] 모집글 작성 화면의 직무 추가는 roles.js에서 처리
 switch(a){
 // ---- 회원: 로그인 · 회원가입 · 로그아웃 · 탈퇴 ----

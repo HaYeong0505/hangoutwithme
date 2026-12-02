@@ -128,6 +128,8 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | `GET /api/me` | 누구나 | 지금 로그인한 사람 (안 했으면 401) |
 | `POST /api/logout` | 누구나 | 로그아웃 |
 | `DELETE /api/me` | 로그인 | 탈퇴 `{pw}` |
+| `PUT /api/me/info` | 로그인 | 내 정보 수정 `{name, email, pw}` → 바뀐 내 정보 ([account.md](account.md)) |
+| `POST /api/me/pw` | 로그인 | 비밀번호 변경 `{cur, pw}` (6자 이상). 다른 기기 로그아웃 + 🔔 |
 
 ### 모집글 · 지원
 | 요청 | 누가 | 하는 일 |
@@ -224,6 +226,7 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 
 ## 보안 관련 (건드릴 때 조심)
 - **비밀번호는 bcrypt 해시로만 저장.** 응답에 해시 안 넣음(`pub`)
+- 내 정보 수정 · 비밀번호 변경은 **지금 비밀번호를 다시 확인**. 비밀번호를 바꾸면 그 회원의 다른 세션은 지움
 - **관리자는 localhost에서만** 로그인됨 (`isLocal`, `adminBlocked`). 터널로 들어오면 일반 오류로 거절
 - 세션 비밀 키는 코드에 없음. 처음 실행 때 만들어서 data.db에 보관 → **data.db는 절대 GitHub에 올리면 안 됨**
 - 공개하는 파일은 `index.html`, `css/`, `js/`, `logo.png`만. data.db · server.js는 주소로 못 엶
