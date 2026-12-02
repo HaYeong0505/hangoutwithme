@@ -226,7 +226,7 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 
 ## 보안 관련 (건드릴 때 조심)
 - **비밀번호는 bcrypt 해시로만 저장.** 응답에 해시 안 넣음(`pub`)
-- **[메일] 팀 Gmail 주소 · 앱 비밀번호는 `.env`에만** (`MAIL_USER` · `MAIL_PASS` · `MAIL_FROM_NAME`). `.env`는 `.gitignore`라 안 올라감. `.env`가 없으면 메일만 꺼지고(`[메일] 꺼짐`) 나머지는 정상. 회원가입하면 `sendMail()`로 축하 메일 + 🔔 환영 알림. 메일을 보낼 컴퓨터는 `npm install`(nodemailer) 필요
+- **[메일] 팀 Gmail 주소 · 앱 비밀번호는 `.env`에만** ([mail.md](mail.md)) (`MAIL_USER` · `MAIL_PASS` · `MAIL_FROM_NAME`). `.env`는 `.gitignore`라 안 올라감. `.env`가 없으면 메일만 꺼지고(`[메일] 꺼짐`) 나머지는 정상. 회원가입하면 `sendMail()`로 축하 메일 + 🔔 환영 알림. 메일을 보낼 컴퓨터는 `npm install`(nodemailer) 필요
 - 내 정보 수정 · 비밀번호 변경은 **지금 비밀번호를 다시 확인**. 비밀번호를 바꾸면 그 회원의 다른 세션은 지움
 - **관리자는 localhost에서만** 로그인됨 (`isLocal`, `adminBlocked`). 터널로 들어오면 일반 오류로 거절
 - 세션 비밀 키는 코드에 없음. 처음 실행 때 만들어서 data.db에 보관 → **data.db는 절대 GitHub에 올리면 안 됨**

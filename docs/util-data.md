@@ -76,7 +76,7 @@
 | `apps` | 내가 지원한 팀들 | `[{aid, tid, role, intro, st}]` |
 | `recv` | 내 팀에 들어온 신청서 | `[{aid, tid, n, role, intro, aff, car, aw, pf}]` |
 | `prof` | 내 프로필 | `{aff, aw:[], car:[], pf:[{t,u}]}` |
-| `rv` · `gv` · `done` | 받은 후기 · 남긴 후기 · 완료 프로젝트 | 아직 브라우저에만 있음 |
+| `rv` · `gv` · `done` | 받은 후기 · 남긴 후기 · 완료 프로젝트 | 서버에 저장됨. 로그인하면 불러옴 ([page-mypage.md](page-mypage.md)) |
 | `rate` | 후기 창에서 고른 별점 | |
 
 ### `R` · `room(팀 번호)` — 팀채팅 방
