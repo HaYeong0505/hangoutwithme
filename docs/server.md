@@ -140,6 +140,8 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | `GET /api/posts` | 누구나 | 게시판 목록 (블라인드는 작성자에게만, 탈퇴 회원 글은 숨김) |
 | `POST /api/posts` | 로그인 | 작성 → 작성자가 팀장 |
 | `PUT /api/posts/:id` | 팀장 | 수정 |
+| `GET /api/my/favs` | 로그인 | [찜] 내 찜 목록 → 모집글 번호들 ([fav.md](fav.md)) |
+| `POST /api/posts/:id/fav` | 로그인 | [찜] 찜 켜기/끄기 `{on}` (내 팀은 400) |
 | `DELETE /api/posts/:id` | 팀장 | 삭제 (지원서 · 팀채팅 · 첨부 파일까지). 완료된 프로젝트는 ✗ |
 | `POST /api/posts/:id/status` | 팀장 | 모집 마감 / 다시 열기 `{status: closed/open}`. 완료된 프로젝트는 ✗ |
 | `POST /api/posts/:id/apply` | 로그인 | 지원 `{role, intro, share}` → `st='w'` |

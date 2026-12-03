@@ -22,7 +22,7 @@ if(!r.ok){const err=new Error(j.error||"요청에 실패했어요. 서버가 켜
 // 서버에서 모집글·내 지원·받은 신청서를 다시 불러옴 (로그인/로그아웃이나 데이터가 바뀐 뒤 호출)
 // clearUserCache() = 로그인·로그아웃할 때 앞 사람의 데이터(팀채팅 방 · 받은 초대 · 대시보드 · 링크 화면)를 브라우저에서 지움
 function clearUserCache(){for(const k in R)delete R[k];for(const k in IVT)delete IVT[k];for(const k in UPG)delete UPG[k];INV=[];DASH=null}
-function loadAll(){mpLoadProf();mpLoadRv();loadAnn();loadNoti();loadInv();loadDash(); // [마이페이지] 내 프로필 · 완료된 프로젝트 · 후기 + [공지·알림] 공지 · 내 알림 + [초대] 받은 초대 + [대시보드]
+function loadAll(){mpLoadProf();mpLoadRv();loadAnn();loadNoti();loadInv();loadDash();loadFav(); // [마이페이지] 내 프로필 · 완료된 프로젝트 · 후기 + [공지·알림] 공지 · 내 알림 + [초대] 받은 초대 + [대시보드] + [찜] 관심 모집글
 return Promise.all([api("/api/posts"),S.user?api("/api/my/apps"):[],S.user?api("/api/my/recv"):[],loadC()]) // loadC = [공모전 관리] 공모전 목록(C)을 서버에서 받기 (cid 연결 전에)
 .then(([ps,ap,rv])=>{TM.splice(0,TM.length,...ps);TM.forEach(t=>{t.cid=cidOf(t)}); // [게시판·주요공모전] 공모전 번호(cid) 연결
 // 서버 상태 p(합격)·r(불합격)는 화면에서 '결과 확인 요망(c)'으로 보임
@@ -72,6 +72,7 @@ if(a.startsWith("cm"))return cmAct(a,b); // [공모전 관리] 관리자 공모�
 if(a.startsWith("ds"))return dsAct(a,b); // [대시보드] 마이페이지 대시보드는 dashboard.js에서 처리
 if(a.startsWith("ac"))return acAct(a,b); // [내 계정] 내 정보 수정 · 비밀번호 변경은 account.js에서 처리
 if(a.startsWith("rs"))return rsAct(a,b); // [모집 직무] 모집글 작성 화면의 직무 추가는 roles.js에서 처리
+if(a.startsWith("fv"))return fvAct(a,b); // [찜] 관심 모집글 ☆/★ 는 fav.js에서 처리
 switch(a){
 // ---- 회원: 로그인 · 회원가입 · 로그아웃 · 탈퇴 ----
 case"login":case"join":S.am=a==="join"?"up":"in";return authM();

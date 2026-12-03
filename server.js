@@ -158,6 +158,7 @@ function purgeUser(id) {
   if (ph && ph.photo) fs.rm(path.join(UPLOAD_DIR, ph.photo), { force: true }, () => {});
   db.prepare("DELETE FROM profiles WHERE uid=?").run(id); // [마이페이지] 프로필도 파기
   db.prepare("DELETE FROM notis WHERE uid=?").run(id); // [공지·알림] 알림도 파기
+  db.prepare("DELETE FROM bookmarks WHERE uid=?").run(id); // [찜] 찜 목록도 파기
 }
 
 // 상태 자동 정리: 정지 기간 만료 → 해제, 미접속 → 휴면, 탈퇴 후 기간 경과 → 파기
@@ -444,6 +445,22 @@ app.get("/api/posts", (req, res) => {
     .filter(p => !p.blinded || (u && p.owner === u.id));
   res.json(rows.map(p => postOut(p, u)));
 });
+// [찜] 관심 모집글 (js/fav.js) — 찜 목록은 bookmarks 표 (모집글이 지워지면 같이 지워짐)
+// 내 찜 목록 → [모집글 번호] (게시판에서 안 보이는 글 = 탈퇴한 팀장 글 · 남의 블라인드 글은 빼고)
+app.get("/api/my/favs", requireUser, (req, res) => {
+  const rows = db.prepare(`SELECT b.pid FROM bookmarks b JOIN posts p ON p.id=b.pid WHERE b.uid=? AND ${VISIBLE} AND (p.blinded=0 OR p.owner=?) ORDER BY b.created_at DESC`).all(req.user.id, req.user.id);
+  res.json(rows.map(r => r.pid));
+});
+// 찜 켜기/끄기 {on: true/false}. 내가 만든 팀은 찜 못 함. 이미 찜했는데 또 켜도 오류 아님
+app.post("/api/posts/:id/fav", requireUser, (req, res) => {
+  const p = db.prepare(`SELECT * FROM posts p WHERE p.id=? AND ${VISIBLE}`).get(+req.params.id);
+  if (!p || (p.blinded && p.owner !== req.user.id)) return res.status(404).json({ error: "없거나 볼 수 없는 모집글이에요." });
+  if (p.owner === req.user.id) return res.status(400).json({ error: "내가 만든 팀은 찜할 수 없어요." });
+  if ((req.body || {}).on) db.prepare("INSERT OR IGNORE INTO bookmarks (uid,pid,created_at) VALUES (?,?,?)").run(req.user.id, p.id, now());
+  else db.prepare("DELETE FROM bookmarks WHERE uid=? AND pid=?").run(req.user.id, p.id);
+  res.json({ ok: true, on: !!(req.body || {}).on });
+});
+
 // readPostBody(보낸 내용, 지금 최대 인원) = 모집글 작성·수정 때 보낸 값 검사하고 정리하기
 //   ctitle = 공모전 이름 (등록된 공모전만) → contest_id로 바꿈
 //   [모집 직무] slots [{r, n, done}] (예전 방식 need ["기획"]도 받음 → 직무마다 1명)

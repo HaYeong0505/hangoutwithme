@@ -31,6 +31,7 @@
 <script src="js/contest-manage.js"></script> <!-- 🏆 공모전 관리 · 등록 요청 -->
 <script src="js/dashboard.js"></script>  <!--    📊 마이페이지 대시보드 -->
 <script src="js/account.js"></script>    <!--    🔑 내 정보 수정 · 비밀번호 변경 -->
+<script src="js/fav.js"></script>        <!--    ⭐ 관심 모집글 찜하기 -->
 <script src="js/roles.js"></script>      <!--    🧩 모집 직무 · 인원 · 다 구함 -->
 <script src="js/actions.js"></script>    <!-- 4. 버튼 동작 -->
 <script src="js/main.js"></script>       <!-- 5. 시작 (render 실행) — 꼭 마지막 -->

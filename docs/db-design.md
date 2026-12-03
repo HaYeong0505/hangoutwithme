@@ -20,13 +20,13 @@
 
 ---
 
-## 표 (24개 → 26개)
+## 표 (24개 → 27개)
 
 | 묶음 | 표 |
 |---|---|
 | 1. 계정 | `users` · `profiles` · `sessions` · `app_settings` · `notis` |
 | 2. 공모전 | `contests` · `contest_reqs` |
-| 3. 모집 | `posts` · **`post_roles`** · **`team_members`** · **`member_roles`** · `apps` · `invites` · `reviews` |
+| 3. 모집 | `posts` · **`post_roles`** · **`team_members`** · **`member_roles`** · `apps` · `invites` · `reviews` · **`bookmarks`**(찜) |
 | 4. 팀채팅 | `files` · `team_nt` · `team_msgs` · `team_msg_ck` · `team_lib` · `team_vt` · `team_vt_pick` · `team_ev` · `team_av` · `team_chat_block` |
 | 5. 운영 | `reports` · `notices` |
 
@@ -45,6 +45,7 @@ erDiagram
   users ||--o{ apps : "지원자"
   posts ||--o{ invites : "초대"
   posts ||--o{ reviews : "후기"
+  posts ||--o{ bookmarks : "찜"
   posts ||--o{ team_msgs : "채팅 등 팀채팅 표"
 ```
 
