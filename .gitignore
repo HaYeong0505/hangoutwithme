@@ -7,8 +7,13 @@ data.db-shm
 data-backup*.db
 uploads/
 .env
+.env.txt
 .DS_Store
 Thumbs.db
 .vscode/
 *.log
 data.db.new
+# 발표 준비용 설명 파일 (내 PC에만 두기)
+docs/발표자용_코드설명.txt
+docs/코드상세설명문1202_newDB.txt
+docs/코드상세설명문1202_newDB.zip
