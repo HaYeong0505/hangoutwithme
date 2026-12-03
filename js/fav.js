@@ -10,7 +10,7 @@ function loadFav(){if(!S.user){FAV=new Set();FV_ONLY=false;return}api("/api/my/f
 // favBtn(모집글, 크게) = ☆/★ 버튼. 내가 만든 팀은 안 보임. 로그인 안 했으면 누를 때 로그인 창
 //   크게(big) = 모집글 상세 제목 옆에 쓸 큰 별
 function favBtn(t,big){if(t.mine)return "";const on=FAV.has(t.id);
-return `<button class="fvb" data-a="fvTog" data-id="${t.id}" aria-pressed="${on}" title="${on?"관심 모집글에서 빼기":"관심 모집글에 담기"}" aria-label="${on?"관심 모집글에서 빼기":"관심 모집글에 담기"}" style="background:none;border:0;cursor:pointer;padding:0 2px;line-height:1;vertical-align:middle;font-size:${big?"24px":"18px"};color:${on?"#f5b301":"var(--mute)"}">${on?"★":"☆"}</button>`}
+return `<button class="fvb" data-a="fvTog" data-id="${t.id}" aria-pressed="${on}" title="${on?"관심 모집글에서 빼기":"관심 모집글에 담기"}" aria-label="${on?"관심 모집글에서 빼기":"관심 모집글에 담기"}" style="background:none;border:0;cursor:pointer;padding:0 2px;line-height:1;vertical-align:middle;${big?"font-size:24px":"font-size:18px;margin-left:auto"};color:${on?"#f5b301":"var(--mute)"}">${on?"★":"☆"}</button>`}
 
 // favTab() = 게시판 단계 탭(전체 · 초보 · 중급 · 고급) 줄 오른쪽 '⭐ 관심 모집글 (개수)' 버튼. 누르면 찜한 글만 / 다시 누르면 전체
 //   로그인 안 했으면 안 보임. 단계 탭 · 공모전 선택 · 검색과 같이 걸림
