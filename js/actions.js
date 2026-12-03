@@ -39,7 +39,7 @@ const chatTime=at=>{const x=new Date(at),t=x.toLocaleTimeString("ko-KR",{hour:"n
 // loadRoom(팀 번호) = 서버에서 그 팀채팅 방 내용을 받아 R[팀 번호]에 넣고 다시 그림
 function loadRoom(pid,soft){
 if(roomP[pid])return roomP[pid].then(()=>loadRoom(pid,soft)); // 이미 불러오는 중이면 끝난 뒤 한 번 더
-roomP[pid]=api(`/api/teams/${pid}`).then(d=>{const s=JSON.stringify(d);if(R[pid]&&R[pid]._s===s)return; // 바뀐 게 없으면 그대로
+roomP[pid]=api(`/api/teams/${pid}${location.hash==="#team"&&S.tt==="chat"&&pid===S.tid&&document.visibilityState==="visible"?"?seen=1":""/* [안 읽은 채팅] 채팅 탭을 보고 있으면 읽음 */}`).then(d=>{const s=JSON.stringify(d);if(R[pid]&&R[pid]._s===s)return; // 바뀐 게 없으면 그대로
 d._s=s;d.msgs.forEach(m=>m.h=chatTime(m.at));
 d.nt.forEach(n=>{n.d=dayLabel(n.at);n.f=n.fid?"/api/files/"+n.fid:""});d.lib.forEach(x=>{x.f=x.fid?"/api/files/"+x.fid:""});
 R[pid]=d;if(["#team","#mypage"].includes(location.hash))soft?softRender():render()})

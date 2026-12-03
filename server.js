@@ -871,13 +871,19 @@ const teamFile = (pid, fid) => fid ? db.prepare("SELECT * FROM files WHERE id=? 
 // 팀채팅 전체 내용 한 번에 불러오기
 app.get("/api/teams/:pid", requireMember, (req, res) => {
   const pid = req.team.id, me = req.user.id;
+  // [안 읽은 채팅] 채팅 탭을 보고 있으면(?seen=1) 지금 마지막 메시지까지 읽음 (앞으로만, 뒤로 안 돌아감)
+  if (req.query.seen) db.prepare(`INSERT INTO team_read (uid,pid,last_mid) VALUES (?,?,(SELECT IFNULL(MAX(id),0) FROM team_msgs WHERE pid=?))
+    ON CONFLICT(uid,pid) DO UPDATE SET last_mid=MAX(last_mid, excluded.last_mid)`).run(me, pid, pid);
+  // [안 읽은 채팅] 팀원마다 어디까지 읽었는지 (l = 읽은 마지막 메시지 번호, 한 번도 안 열었으면 0)
+  const reads = db.prepare("SELECT tm.uid, IFNULL(r.last_mid,0) l FROM team_members tm LEFT JOIN team_read r ON r.uid=tm.uid AND r.pid=tm.pid WHERE tm.pid=?").all(pid);
   const file = fid => { const f = fid && db.prepare("SELECT * FROM files WHERE id=?").get(fid); return f ? { fid: f.id, fn: f.name, fk: fileKind(f.mime) } : {}; };
   const nt = db.prepare("SELECT n.*, u.name uname FROM team_nt n JOIN users u ON u.id=n.uid WHERE n.pid=? ORDER BY n.id DESC").all(pid)
     .map(n => ({ id: n.id, t: n.title, b: n.body, u: n.url || "", w: n.uname, at: n.created_at, can: canEditNotice(req, n), ...file(n.fid) }));
   const msgs = db.prepare(`SELECT m.*, u.name uname, (SELECT COUNT(*) FROM team_msg_ck c WHERE c.mid=m.id AND c.uid!=?) ck,
       EXISTS(SELECT 1 FROM team_msg_ck c WHERE c.mid=m.id AND c.uid=?) my
     FROM team_msgs m JOIN users u ON u.id=m.uid WHERE m.pid=? ORDER BY m.id DESC LIMIT 500`).all(me, me, pid).reverse()
-    .map(m => ({ id: m.id, w: m.uname, t: m.text, at: m.created_at, ck: m.ck, my: m.my ? 1 : 0, me: m.uid === me ? 1 : 0 }));
+    .map(m => ({ id: m.id, w: m.uname, t: m.text, at: m.created_at, ck: m.ck, my: m.my ? 1 : 0, me: m.uid === me ? 1 : 0,
+      ur: reads.filter(x => x.uid !== m.uid && x.l < m.id).length })); // ur: [안 읽은 채팅] 아직 안 읽은 팀원 수 (보낸 사람 빼고)
   const lib = db.prepare("SELECT * FROM team_lib WHERE pid=? ORDER BY id DESC").all(pid)
     .map(x => ({ id: x.id, k: x.kind, n: x.name, u: x.url || "", can: canDelLib(req, x), ...file(x.fid) }));
   const vt = db.prepare("SELECT * FROM team_vt WHERE pid=? ORDER BY id DESC").all(pid).map(v => {

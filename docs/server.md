@@ -181,7 +181,7 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 ### 팀채팅 (`:pid` = 모집글 번호, 전부 팀원만)
 | 요청 | 하는 일 |
 |---|---|
-| `GET /api/teams/:pid` | 방 전체 `{nt, msgs, lib, vt, ev, av, perm, members}` (members는 팀장에게만) |
+| `GET /api/teams/:pid` | 방 전체 `{nt, msgs, lib, vt, ev, av, perm, members}` (members는 팀장에게만). `?seen=1`이면 채팅 읽음 저장, 메시지마다 `ur` 안 읽은 팀원 수 ([unread.md](unread.md)) |
 | `POST …/upload?name=파일명` | 파일 올리기 (jpg · png · pdf · mp4, 50MB까지) |
 | `GET /api/files/:fid` | 파일 열기 (`?dl=1`이면 내려받기) |
 | `POST …/nt` · `PUT …/nt/:id` | 공지 작성 · 수정 (팀장 · 수정 권한) |

@@ -70,7 +70,7 @@ if(S.tt==="nt")p=(ed?`<input id="nti" placeholder="공지 제목"><textarea id="
 
 // 채팅: 다른 사람 말풍선을 우클릭하면 신고 메뉴. 채팅 정지 중이면 입력칸이 잠김
 else if(S.tt==="chat"){const blocked=pm.chat&&pm.chat!=="ok";
-p=`<div class="msgs" id="ms">${r.msgs.length?"":`<p class="empty">아직 메시지가 없어요. 첫 메시지를 보내 보세요.</p>`}${r.msgs.map((m,i)=>`<div class="mg${m.me?" me":""}"${m.me?"":` data-mid="${m.id}" title="우클릭하면 신고할 수 있어요"`}><small>${E(m.w)}</small><div class="bb">${E(m.t)}</div><small>${m.h} <button class="ck${m.my?" on":""}" data-a="ck" data-i="${i}">✓ 확인 ${m.ck+(m.my?1:0)}</button></small></div>`).join("")}</div>
+p=`<div class="msgs" id="ms">${r.msgs.length?"":`<p class="empty">아직 메시지가 없어요. 첫 메시지를 보내 보세요.</p>`}${r.msgs.map((m,i)=>`<div class="mg${m.me?" me":""}"${m.me?"":` data-mid="${m.id}" title="우클릭하면 신고할 수 있어요"`}><small>${E(m.w)}</small><div class="bb">${E(m.t)}</div><small>${m.ur?`<b title="아직 안 읽은 팀원 ${m.ur}명" style="color:var(--red);margin-right:4px">${m.ur}</b>`:""/* [안 읽은 채팅] */}${m.h} <button class="ck${m.my?" on":""}" data-a="ck" data-i="${i}">✓ 확인 ${m.ck+(m.my?1:0)}</button></small></div>`).join("")}</div>
 ${blocked?`<p class="red" style="margin:10px 0 0;font-size:14px">${CHAT_LOCK[pm.chat]||CHAT_LOCK.banned}${pm.chat==="suspended"&&pm.chatUntil?` (${fd(pm.chatUntil)}에 풀려요)`:""}</p>`:""}
 <div class="row"><input id="ci" placeholder="${blocked?"지금은 채팅을 할 수 없어요":"메시지를 입력하세요"}" aria-label="메시지" ${blocked?"disabled":""}><button class="btn r" data-a="send" ${blocked?"disabled":""}>보내기</button></div>`}
 

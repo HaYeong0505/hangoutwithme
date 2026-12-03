@@ -20,14 +20,14 @@
 
 ---
 
-## 표 (24개 → 27개)
+## 표 (24개 → 28개)
 
 | 묶음 | 표 |
 |---|---|
 | 1. 계정 | `users` · `profiles` · `sessions` · `app_settings` · `notis` |
 | 2. 공모전 | `contests` · `contest_reqs` |
 | 3. 모집 | `posts` · **`post_roles`** · **`team_members`** · **`member_roles`** · `apps` · `invites` · `reviews` · **`bookmarks`**(찜) |
-| 4. 팀채팅 | `files` · `team_nt` · `team_msgs` · `team_msg_ck` · `team_lib` · `team_vt` · `team_vt_pick` · `team_ev` · `team_av` · `team_chat_block` |
+| 4. 팀채팅 | `files` · `team_nt` · `team_msgs` · `team_msg_ck` · `team_lib` · `team_vt` · `team_vt_pick` · `team_ev` · `team_av` · `team_chat_block` · **`team_read`**(안 읽은 채팅) |
 | 5. 운영 | `reports` · `notices` |
 
 **굵은 글씨** = 새 표. `team_editors` 표는 없어지고 `team_members.can_edit` 칸이 됨.
@@ -47,6 +47,7 @@ erDiagram
   posts ||--o{ reviews : "후기"
   posts ||--o{ bookmarks : "찜"
   posts ||--o{ team_msgs : "채팅 등 팀채팅 표"
+  posts ||--o{ team_read : "안 읽은 채팅"
 ```
 
 ---

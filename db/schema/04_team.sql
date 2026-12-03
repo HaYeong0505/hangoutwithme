@@ -103,3 +103,11 @@ CREATE TABLE IF NOT EXISTS team_chat_block (
   created_at TEXT    NOT NULL,
   PRIMARY KEY (pid, uid)
 );
+
+-- [안 읽은 채팅] 이 팀에서 몇 번 메시지까지 읽었는지 (메시지 옆 빨간 숫자). 모집글이 지워지면 같이 지워짐
+CREATE TABLE IF NOT EXISTS team_read (
+  uid      TEXT    NOT NULL REFERENCES users(id),
+  pid      INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  last_mid INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (uid, pid)
+);
