@@ -16,7 +16,7 @@ openM(`<h3>삭제할까요?</h3><button data-a="close">취소</button>`, "560px"
 창 안 버튼도 `data-a`로 동작함 (`close` → 닫기).
 
 ### `authM()`
-로그인/회원가입 창. `S.am`이 `"up"`이면 이메일 · 이름 칸이 더 생김.
+로그인/회원가입 창. `S.am`이 `"up"`이면 이메일 · 이름 칸이 더 생김. 로그인 탭에는 비밀번호 칸 아래 [아이디 찾기] · [비밀번호 찾기] 버튼 (`account.js`의 `acFindAct`, [account.md](account.md)).
 **예:** 위쪽 "회원가입" 클릭 → `act("join")` → `S.am="up"` → `authM()`
 
 ### `applyM(팀 번호, 직무)`

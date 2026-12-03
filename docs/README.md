@@ -56,7 +56,7 @@ index.html  뼈대만 있음                          Express 웹 서버
 | `js/contest-manage.js` | [contest-manage.md](contest-manage.md) | 🏆 공모전 목록을 서버에서 받기 · 관리자 공모전 등록 · 회원 등록 요청 |
 | `js/dashboard.js` | [dashboard.md](dashboard.md) | 📊 마이페이지 대시보드 (역할 도넛 · 지원 성과 · 앞으로 14일) |
 | `server.js` [메일] | [mail.md](mail.md) | 📧 회원가입 축하 메일 · 🎉 환영 알림 · 메일 설정(`.env`) |
-| `js/account.js` | [account.md](account.md) | 🔑 마이페이지 내 정보 수정(이름 · 이메일) · 비밀번호 변경 · 회원가입 입력 검사 |
+| `js/account.js` | [account.md](account.md) | 🔑 마이페이지 내 정보 수정(이름 · 이메일) · 비밀번호 변경 · 회원가입 입력 검사 · 아이디 · 비밀번호 찾기(메일) |
 | `js/roles.js` | [roles.md](roles.md) | 🧩 모집 직무 체크박스 · 직무별 인원 · 다 구한 직무 회색 표시 |
 
 ---

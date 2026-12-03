@@ -130,6 +130,9 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | `DELETE /api/me` | 로그인 | 탈퇴 `{pw}` |
 | `PUT /api/me/info` | 로그인 | 내 정보 수정 `{name, email, pw}` → 바뀐 내 정보 ([account.md](account.md)). 다른 회원이 쓰는 이메일로 바꾸면 409 |
 | `POST /api/me/pw` | 로그인 | 비밀번호 변경 `{cur, pw}` (6~12자). 다른 기기 로그아웃 + 🔔 |
+| `POST /api/find-id` | 누구나 | [계정 찾기] 아이디 찾기 `{email}` → 그 이메일로 아이디 메일 (답은 항상 같음, 1분에 1번, 메일 꺼지면 503) ([account.md](account.md)) |
+| `POST /api/pw-reset/request` | 누구나 | [계정 찾기] 비밀번호 찾기 ① `{id, email}` → 맞으면 6자리 코드 메일 (답은 항상 같음, 1분에 1번) |
+| `POST /api/pw-reset/confirm` | 누구나 | [계정 찾기] 비밀번호 찾기 ② `{id, code, pw}` → 비밀번호 바꾸고 모든 기기 로그아웃 + 🔔 (코드 10분 · 5번 틀리면 없어짐) |
 
 ### 모집글 · 지원
 | 요청 | 누가 | 하는 일 |
@@ -228,6 +231,7 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 - **비밀번호는 bcrypt 해시로만 저장.** 응답에 해시 안 넣음(`pub`)
 - **[메일] 팀 Gmail 주소 · 앱 비밀번호는 `.env`에만** ([mail.md](mail.md)) (`MAIL_USER` · `MAIL_PASS` · `MAIL_FROM_NAME`). `.env`는 `.gitignore`라 안 올라감. `.env`가 없으면 메일만 꺼지고(`[메일] 꺼짐`) 나머지는 정상. 회원가입하면 `sendMail()`로 축하 메일 + 🔔 환영 알림. 메일을 보낼 컴퓨터는 `npm install`(nodemailer) 필요
 - 내 정보 수정 · 비밀번호 변경은 **지금 비밀번호를 다시 확인**. 비밀번호를 바꾸면 그 회원의 다른 세션은 지움
+- [계정 찾기] 아이디 · 비밀번호 찾기는 **결과를 가입한 이메일로만** 보내고, 화면 답은 아이디 · 이메일이 맞든 틀리든 같음. 인증 코드는 서버 메모리에 해시로만(10분, 5번 틀리면 삭제), 같은 요청은 1분에 1번
 - **관리자는 localhost에서만** 로그인됨 (`isLocal`, `adminBlocked`). 터널로 들어오면 일반 오류로 거절
 - 세션 비밀 키는 코드에 없음. 처음 실행 때 만들어서 data.db에 보관 → **data.db는 절대 GitHub에 올리면 안 됨**
 - 공개하는 파일은 `index.html`, `css/`, `js/`, `logo.png`만. data.db · server.js는 주소로 못 엶
