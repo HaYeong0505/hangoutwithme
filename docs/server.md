@@ -53,6 +53,7 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | `reports` | 신고: 종류(post · user · msg) · 대상 · 신고자 · 사유 · 상태 · 처리 메모 |
 | `profiles` | 마이페이지 프로필 (소속 + 목록들 JSON + 사진 파일 이름 `photo`) |
 | `notices` | 사이트 공지사항: 제목 · 내용 · 고정(`pin`) · 쓴 관리자 · 쓴/고친 시각 |
+| `notice_reads` | [새 공지] 누가 어떤 공지를 읽었는지 (공지가 지워지면 같이 지워짐) |
 | `notis` | 회원별 알림: 받는 사람 · 글자 · 누르면 갈 주소(`link`) · 읽음(`seen`). 한 사람당 최근 100개 |
 | `team_nt` · `team_msgs` · `team_msg_ck` · `team_lib` · `team_vt` · `team_vt_pick` · `team_ev` · `team_av` | 팀채팅: 공지 · 채팅 · 확인 체크 · 자료 · 투표 · 투표 선택 · 일정 · 시간 조율 |
 | `team_chat_block` | 팀별 채팅 제한 (`suspended` 기간 정지 + `until` / `banned` 영구. **관리자가 신고를 확인한 뒤에만 생김**) |
@@ -170,7 +171,8 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 ### 공지 · 알림 ([notice.md](notice.md))
 | 요청 | 누가 | 하는 일 |
 |---|---|---|
-| `GET /api/notices` | 누구나 | 공지 목록 (고정 먼저, 최신 순 50개) |
+| `GET /api/notices` | 누구나 | 공지 목록 (고정 먼저, 최신 순 50개). 로그인했으면 공지마다 `r` 읽었는지 |
+| `POST /api/notices/:id/read` | 로그인 | [새 공지] 공지 하나 읽음 |
 | `POST /api/admin/notices` | 관리자 | 공지 쓰기 `{title, body, pin}` |
 | `PUT /api/admin/notices/:id` | 관리자 | 공지 고치기 |
 | `DELETE /api/admin/notices/:id` | 관리자 | 공지 지우기 |

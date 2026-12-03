@@ -20,7 +20,7 @@
 
 ---
 
-## 표 (24개 → 28개)
+## 표 (24개 → 29개)
 
 | 묶음 | 표 |
 |---|---|
@@ -28,7 +28,7 @@
 | 2. 공모전 | `contests` · `contest_reqs` |
 | 3. 모집 | `posts` · **`post_roles`** · **`team_members`** · **`member_roles`** · `apps` · `invites` · `reviews` · **`bookmarks`**(찜) |
 | 4. 팀채팅 | `files` · `team_nt` · `team_msgs` · `team_msg_ck` · `team_lib` · `team_vt` · `team_vt_pick` · `team_ev` · `team_av` · `team_chat_block` · **`team_read`**(안 읽은 채팅) |
-| 5. 운영 | `reports` · `notices` |
+| 5. 운영 | `reports` · `notices` · **`notice_reads`**(새 공지) |
 
 **굵은 글씨** = 새 표. `team_editors` 표는 없어지고 `team_members.can_edit` 칸이 됨.
 

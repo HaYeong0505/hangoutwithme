@@ -751,7 +751,18 @@ const tn = p => "[" + (p ? p.name : "삭제된 팀") + "]";
 
 // 공지 목록: 누구나 (로그인 안 해도). 고정 먼저, 그다음 최신 순 50개. ed = 고친 시각 (안 고쳤으면 "")
 const noticeOut = n => ({ id: n.id, title: n.title, body: n.body, pin: !!n.pin, at: n.created_at, ed: n.updated_at !== n.created_at ? n.updated_at : "" });
-app.get("/api/notices", (req, res) => res.json(db.prepare("SELECT * FROM notices ORDER BY pin DESC, id DESC LIMIT 50").all().map(noticeOut)));
+//   [새 공지] 로그인했으면 공지마다 r = 읽었는지 (로그인 안 하면 r 없음)
+app.get("/api/notices", (req, res) => {
+  const u = viewer(req), seen = u && new Set(db.prepare("SELECT nid FROM notice_reads WHERE uid=?").all(u.id).map(r => r.nid));
+  res.json(db.prepare("SELECT * FROM notices ORDER BY pin DESC, id DESC LIMIT 50").all().map(n => seen ? { ...noticeOut(n), r: seen.has(n.id) } : noticeOut(n)));
+});
+// [새 공지] 공지 하나 읽음 (이미 읽었어도 오류 아님)
+app.post("/api/notices/:id/read", requireUser, (req, res) => {
+  const n = db.prepare("SELECT id FROM notices WHERE id=?").get(+req.params.id);
+  if (!n) return res.status(404).json({ error: "없는 공지예요." });
+  db.prepare("INSERT OR IGNORE INTO notice_reads (uid,nid) VALUES (?,?)").run(req.user.id, n.id);
+  res.json({ ok: true });
+});
 // readNotice(요청 내용) = 제목 100자 · 내용 2000자 · 고정 여부로 정리
 const readNotice = b => ({ title: str((b || {}).title, 100), body: str((b || {}).body, 2000), pin: (b || {}).pin ? 1 : 0 });
 // 관리자: 공지 쓰기 {title, body, pin} / 고치기 / 지우기
@@ -759,7 +770,8 @@ app.post("/api/admin/notices", requireAdmin, (req, res) => {
   const n = readNotice(req.body);
   if (!n.title || !n.body) return res.status(400).json({ error: "제목과 내용을 입력해 주세요." });
   const t = now();
-  db.prepare("INSERT INTO notices (title,body,pin,uid,created_at,updated_at) VALUES (?,?,?,?,?,?)").run(n.title, n.body, n.pin, req.user.id, t, t);
+  const nid = db.prepare("INSERT INTO notices (title,body,pin,uid,created_at,updated_at) VALUES (?,?,?,?,?,?)").run(n.title, n.body, n.pin, req.user.id, t, t).lastInsertRowid;
+  db.prepare("INSERT OR IGNORE INTO notice_reads (uid,nid) VALUES (?,?)").run(req.user.id, nid); // [새 공지] 쓴 사람은 읽은 걸로
   res.json({ ok: true });
 });
 app.put("/api/admin/notices/:id", requireAdmin, (req, res) => {

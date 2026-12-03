@@ -26,3 +26,10 @@ CREATE TABLE IF NOT EXISTS notices (
   created_at TEXT NOT NULL,
   updated_at TEXT
 );
+
+-- [새 공지] 누가 어떤 공지를 읽었는지 (📢 숫자 · 목록의 N 표시). 공지가 지워지면 같이 지워짐
+CREATE TABLE IF NOT EXISTS notice_reads (
+  uid TEXT    NOT NULL REFERENCES users(id),
+  nid INTEGER NOT NULL REFERENCES notices(id) ON DELETE CASCADE,
+  PRIMARY KEY (uid, nid)
+);
