@@ -73,6 +73,7 @@ if(a.startsWith("ds"))return dsAct(a,b); // [대시보드] 마이페이지 대�
 if(a.startsWith("ac"))return acAct(a,b); // [내 계정] 내 정보 수정 · 비밀번호 변경은 account.js에서 처리
 if(a.startsWith("rs"))return rsAct(a,b); // [모집 직무] 모집글 작성 화면의 직무 추가는 roles.js에서 처리
 if(a.startsWith("fv"))return fvAct(a,b); // [찜] 관심 모집글 ☆/★ 는 fav.js에서 처리
+if(a.startsWith("ld"))return ldAct(a,b); // [팀장 프로필] 모집글 상세의 팀장 프로필 창은 leader.js에서 처리
 switch(a){
 // ---- 회원: 로그인 · 회원가입 · 로그아웃 · 탈퇴 ----
 case"login":case"join":S.am=a==="join"?"up":"in";return authM();

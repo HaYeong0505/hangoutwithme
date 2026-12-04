@@ -1,5 +1,5 @@
 // [공지·알림] 📢 사이트 공지사항 · 🔔 내 알림함
-// 아이콘은 맨 위 메뉴 줄 오른쪽(#hdi), 홈에서는 메뉴 아래(#ntbar)에 최신 공지 한 줄
+// 아이콘은 맨 위 메뉴 줄 오른쪽(#hdi), 홈에서는 메뉴 아래(#ntbar)에 공지 한 줄 (로그인했으면 안 읽은 공지만, 다 읽으면 숨김)
 // 서버: GET /api/notices (누구나 보기) · /api/admin/notices (관리자 쓰기·수정·삭제)
 //       GET /api/notis (내 알림) · POST /api/notis/:id/read (하나 읽음) · POST /api/notis/read-all (모두 읽음)
 // [새 공지] 로그인했으면 공지마다 r(읽었는지) → 📢에 안 읽은 공지 수 · 목록에 빨간 N. 공지를 펼치면 POST /api/notices/:id/read
@@ -19,7 +19,7 @@ setInterval(()=>{if(S.user&&document.visibilityState==="visible"){loadNoti();loa
 // hdDraw() = 📢 🔔 아이콘과 홈 공지 줄을 다시 그림 (main.js의 render가 부름). 안 읽은 알림이 있으면 빨간 동그라미에 개수
 function hdDraw(){const h=$("#hdi"),n=NOTI.unread,k=annN(); // k = [새 공지] 안 읽은 공지 수
 if(h)h.innerHTML=`<button class="hi" data-a="nxNt" title="공지사항" aria-label="공지사항${k?`, 새 공지 ${k}개`:""}">📢${k?`<i class="dot">${k>99?"99+":k}</i>`:""}</button>${S.user?`<button class="hi" data-a="nxBell" title="알림" aria-label="알림${n?`, 안 읽은 알림 ${n}개`:""}">🔔${n?`<i class="dot">${n>99?"99+":n}</i>`:""}</button>`:""}`;
-const bar=$("#ntbar"),x=ANN[0],home=(location.hash.slice(1)||"home").split("/")[0]==="home";
+const bar=$("#ntbar"),x=S.user?ANN.find(n=>n.r===false):ANN[0]/* [새 공지] 로그인했으면 안 읽은 공지 중 맨 위 하나, 다 읽었으면 줄 숨김. 로그인 안 했으면 맨 위 공지 */,home=(location.hash.slice(1)||"home").split("/")[0]==="home";
 if(bar)bar.innerHTML=home&&x?`<div class="in"><button class="ntb" data-a="nxNt" data-id="${x.id}"><b>📢 공지</b>${x.r===false?NEWB:""}<span>${E(x.title)}</span><span class="m">${ymd(new Date(x.at))}</span></button></div>`:""}
 
 // annBox(펼칠 공지 번호) = 공지 목록 창 (누르면 내용이 펼쳐짐. 번호가 없으면 맨 위 공지가 펼쳐져 있음)

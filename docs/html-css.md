@@ -13,7 +13,7 @@
 | `#auth` | `render()` | 맨 위 줄: 로그인 · 회원가입 / OO님 · 로그아웃 |
 | `#menu` | `render()` | 메뉴 (게시판 · 주요공모전 · 팀채팅 · 마이페이지 · 관리자) |
 | `#hdi` | `hdDraw()` | 메뉴 오른쪽 📢 공지 · 🔔 알림 아이콘 |
-| `#ntbar` | `hdDraw()` | 홈에서만: 메뉴 아래 최신 공지 한 줄 |
+| `#ntbar` | `hdDraw()` | 홈에서만: 메뉴 아래 공지 한 줄 (로그인했으면 안 읽은 공지만) |
 | `#app` ⭐ | `render()` → `p…()` 함수 | 본문. 주소마다 바뀜 |
 | `footer` | (고정 글자) | 맨 아래 안내 |
 | `#md` · `#bx` | `openM()` | 팝업 창 |
@@ -31,6 +31,7 @@
 <script src="js/contest-manage.js"></script> <!-- 🏆 공모전 관리 · 등록 요청 -->
 <script src="js/dashboard.js"></script>  <!--    📊 마이페이지 대시보드 -->
 <script src="js/account.js"></script>    <!--    🔑 내 정보 수정 · 비밀번호 변경 -->
+<script src="js/leader.js"></script>     <!--    👤 팀장 프로필 보기 -->
 <script src="js/fav.js"></script>        <!--    ⭐ 관심 모집글 찜하기 -->
 <script src="js/roles.js"></script>      <!--    🧩 모집 직무 · 인원 · 다 구함 -->
 <script src="js/actions.js"></script>    <!-- 4. 버튼 동작 -->
