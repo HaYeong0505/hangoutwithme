@@ -13,7 +13,7 @@
 | `#auth` | `render()` | 맨 위 줄: 로그인 · 회원가입 / OO님 · 로그아웃 |
 | `#menu` | `render()` | 메뉴 (게시판 · 주요공모전 · 팀채팅 · 마이페이지 · 관리자) |
 | `#hdi` | `hdDraw()` | 메뉴 오른쪽 📢 공지 · 🔔 알림 아이콘 |
-| `#ntbar` | `hdDraw()` | 홈에서만: 메뉴 아래 최신 공지 한 줄 |
+| `#ntbar` | `hdDraw()` | 홈에서만: 메뉴 아래 공지 한 줄 (로그인했으면 안 읽은 공지만) |
 | `#app` ⭐ | `render()` → `p…()` 함수 | 본문. 주소마다 바뀜 |
 | `footer` | (고정 글자) | 맨 아래 안내 |
 | `#md` · `#bx` | `openM()` | 팝업 창 |
@@ -30,6 +30,9 @@
 <script src="js/invite.js"></script>     <!--    🔗 고유 링크 · 📨 팀 초대 -->
 <script src="js/contest-manage.js"></script> <!-- 🏆 공모전 관리 · 등록 요청 -->
 <script src="js/dashboard.js"></script>  <!--    📊 마이페이지 대시보드 -->
+<script src="js/account.js"></script>    <!--    🔑 내 정보 수정 · 비밀번호 변경 -->
+<script src="js/leader.js"></script>     <!--    👤 팀장 프로필 보기 -->
+<script src="js/fav.js"></script>        <!--    ⭐ 관심 모집글 찜하기 -->
 <script src="js/roles.js"></script>      <!--    🧩 모집 직무 · 인원 · 다 구함 -->
 <script src="js/actions.js"></script>    <!-- 4. 버튼 동작 -->
 <script src="js/main.js"></script>       <!-- 5. 시작 (render 실행) — 꼭 마지막 -->
@@ -77,4 +80,4 @@
 색상 변수 → 기본 설정 → 맨 위 줄 · 메뉴 → 홈 배너 → 버튼 → 섹션 제목 · 카드 → 입력칸 · 목록 → 달력 → 팀채팅(말풍선 · 투표) → 별점 · 상태 딱지 → 팝업 · 알림 → 우클릭 메뉴 → 시간 조율 칸 → 게시판 상세 · 주요공모전 → 홈(메인) 전용 (`.track` 슬라이드 줄 · `.sl` ‹ › 버튼 · `.cc` 공모전 카드 · `.dday` D-day 딱지 · `.lg` 캘린더 색 설명 · `.btn.ow` 배너 위 테두리 버튼)
 
 > `.avt` · `.avb`는 지금 안 쓰는 예전 스타일.
-> 휴대폰 화면용은 `@media(max-width:700px)` 안에 있음.
+> 휴대폰 화면용은 `@media(max-width:700px)` 안에 있음. 단, 이 사이트는 **데스크톱(컴퓨터) 화면 기준**으로 만들고 시연함 (휴대폰 화면은 따로 맞추지 않기로 함).

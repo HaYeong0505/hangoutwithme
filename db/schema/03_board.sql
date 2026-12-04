@@ -92,3 +92,11 @@ CREATE TABLE IF NOT EXISTS reviews (
   UNIQUE (pid, from_uid, to_uid),
   CHECK (from_uid <> to_uid)
 );
+
+-- [찜] 관심 모집글 (js/fav.js). 모집글이 지워지면 같이 지워짐
+CREATE TABLE IF NOT EXISTS bookmarks (
+  uid        TEXT    NOT NULL REFERENCES users(id),
+  pid        INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  created_at TEXT    NOT NULL,
+  PRIMARY KEY (uid, pid)
+);

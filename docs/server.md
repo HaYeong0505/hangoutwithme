@@ -53,6 +53,7 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | `reports` | 신고: 종류(post · user · msg) · 대상 · 신고자 · 사유 · 상태 · 처리 메모 |
 | `profiles` | 마이페이지 프로필 (소속 + 목록들 JSON + 사진 파일 이름 `photo`) |
 | `notices` | 사이트 공지사항: 제목 · 내용 · 고정(`pin`) · 쓴 관리자 · 쓴/고친 시각 |
+| `notice_reads` | [새 공지] 누가 어떤 공지를 읽었는지 (공지가 지워지면 같이 지워짐) |
 | `notis` | 회원별 알림: 받는 사람 · 글자 · 누르면 갈 주소(`link`) · 읽음(`seen`). 한 사람당 최근 100개 |
 | `team_nt` · `team_msgs` · `team_msg_ck` · `team_lib` · `team_vt` · `team_vt_pick` · `team_ev` · `team_av` | 팀채팅: 공지 · 채팅 · 확인 체크 · 자료 · 투표 · 투표 선택 · 일정 · 시간 조율 |
 | `team_chat_block` | 팀별 채팅 제한 (`suspended` 기간 정지 + `until` / `banned` 영구. **관리자가 신고를 확인한 뒤에만 생김**) |
@@ -123,11 +124,16 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 ### 회원
 | 요청 | 누가 | 하는 일 |
 |---|---|---|
-| `POST /api/signup` | 누구나 | 가입 `{id, pw, name, email}` → 바로 로그인 |
+| `POST /api/signup` | 누구나 | 가입 `{id, pw, name, email}` → 바로 로그인. **[가입 검사]** 아이디 영문 · 숫자 4~16자 / 비밀번호 6~12자 / 이메일 형식 → 400, 아이디(대소문자 무시) · 이메일 중복 → 409 |
 | `POST /api/login` | 누구나 | 로그인 `{id, pw}`. 정지 · 차단 · 탈퇴면 거절, 휴면이면 풀어 줌 |
 | `GET /api/me` | 누구나 | 지금 로그인한 사람 (안 했으면 401) |
 | `POST /api/logout` | 누구나 | 로그아웃 |
 | `DELETE /api/me` | 로그인 | 탈퇴 `{pw}` |
+| `PUT /api/me/info` | 로그인 | 내 정보 수정 `{name, email, pw}` → 바뀐 내 정보 ([account.md](account.md)). 다른 회원이 쓰는 이메일로 바꾸면 409 |
+| `POST /api/me/pw` | 로그인 | 비밀번호 변경 `{cur, pw}` (6~12자). 다른 기기 로그아웃 + 🔔 |
+| `POST /api/find-id` | 누구나 | [계정 찾기] 아이디 찾기 `{email}` → 그 이메일로 아이디 메일 (답은 항상 같음, 1분에 1번, 메일 꺼지면 503) ([account.md](account.md)) |
+| `POST /api/pw-reset/request` | 누구나 | [계정 찾기] 비밀번호 찾기 ① `{id, email}` → 맞으면 6자리 코드 메일 (답은 항상 같음, 1분에 1번) |
+| `POST /api/pw-reset/confirm` | 누구나 | [계정 찾기] 비밀번호 찾기 ② `{id, code, pw}` → 비밀번호 바꾸고 모든 기기 로그아웃 + 🔔 (코드 10분 · 5번 틀리면 없어짐) |
 
 ### 모집글 · 지원
 | 요청 | 누가 | 하는 일 |
@@ -135,6 +141,9 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | `GET /api/posts` | 누구나 | 게시판 목록 (블라인드는 작성자에게만, 탈퇴 회원 글은 숨김) |
 | `POST /api/posts` | 로그인 | 작성 → 작성자가 팀장 |
 | `PUT /api/posts/:id` | 팀장 | 수정 |
+| `GET /api/posts/:id/leader` · `…/leader/photo` | 로그인 | [팀장 프로필] 그 글 팀장의 프로필 · 별점 · 최근 후기 3개 · 팀장 경험 / 사진 ([leader.md](leader.md)) |
+| `GET /api/my/favs` | 로그인 | [찜] 내 찜 목록 → 모집글 번호들 ([fav.md](fav.md)) |
+| `POST /api/posts/:id/fav` | 로그인 | [찜] 찜 켜기/끄기 `{on}` (내 팀은 400) |
 | `DELETE /api/posts/:id` | 팀장 | 삭제 (지원서 · 팀채팅 · 첨부 파일까지). 완료된 프로젝트는 ✗ |
 | `POST /api/posts/:id/status` | 팀장 | 모집 마감 / 다시 열기 `{status: closed/open}`. 완료된 프로젝트는 ✗ |
 | `POST /api/posts/:id/apply` | 로그인 | 지원 `{role, intro, share}` → `st='w'` |
@@ -163,7 +172,8 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 ### 공지 · 알림 ([notice.md](notice.md))
 | 요청 | 누가 | 하는 일 |
 |---|---|---|
-| `GET /api/notices` | 누구나 | 공지 목록 (고정 먼저, 최신 순 50개) |
+| `GET /api/notices` | 누구나 | 공지 목록 (고정 먼저, 최신 순 50개). 로그인했으면 공지마다 `r` 읽었는지 |
+| `POST /api/notices/:id/read` | 로그인 | [새 공지] 공지 하나 읽음 |
 | `POST /api/admin/notices` | 관리자 | 공지 쓰기 `{title, body, pin}` |
 | `PUT /api/admin/notices/:id` | 관리자 | 공지 고치기 |
 | `DELETE /api/admin/notices/:id` | 관리자 | 공지 지우기 |
@@ -174,7 +184,7 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 ### 팀채팅 (`:pid` = 모집글 번호, 전부 팀원만)
 | 요청 | 하는 일 |
 |---|---|
-| `GET /api/teams/:pid` | 방 전체 `{nt, msgs, lib, vt, ev, av, perm, members}` (members는 팀장에게만) |
+| `GET /api/teams/:pid` | 방 전체 `{nt, msgs, lib, vt, ev, av, perm, members}` (members는 팀장에게만). `?seen=1`이면 채팅 읽음 저장, 메시지마다 `ur` 안 읽은 팀원 수 ([unread.md](unread.md)) |
 | `POST …/upload?name=파일명` | 파일 올리기 (jpg · png · pdf · mp4, 50MB까지) |
 | `GET /api/files/:fid` | 파일 열기 (`?dl=1`이면 내려받기) |
 | `POST …/nt` · `PUT …/nt/:id` | 공지 작성 · 수정 (팀장 · 수정 권한) |
@@ -224,6 +234,9 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 
 ## 보안 관련 (건드릴 때 조심)
 - **비밀번호는 bcrypt 해시로만 저장.** 응답에 해시 안 넣음(`pub`)
+- **[메일] 팀 Gmail 주소 · 앱 비밀번호는 `.env`에만** ([mail.md](mail.md)) (`MAIL_USER` · `MAIL_PASS` · `MAIL_FROM_NAME`). `.env`는 `.gitignore`라 안 올라감. `.env`가 없으면 메일만 꺼지고(`[메일] 꺼짐`) 나머지는 정상. 회원가입하면 `sendMail()`로 축하 메일 + 🔔 환영 알림. 메일을 보낼 컴퓨터는 `npm install`(nodemailer) 필요
+- 내 정보 수정 · 비밀번호 변경은 **지금 비밀번호를 다시 확인**. 비밀번호를 바꾸면 그 회원의 다른 세션은 지움
+- [계정 찾기] 아이디 · 비밀번호 찾기는 **결과를 가입한 이메일로만** 보내고, 화면 답은 아이디 · 이메일이 맞든 틀리든 같음. 인증 코드는 서버 메모리에 해시로만(10분, 5번 틀리면 삭제), 같은 요청은 1분에 1번
 - **관리자는 localhost에서만** 로그인됨 (`isLocal`, `adminBlocked`). 터널로 들어오면 일반 오류로 거절
 - 세션 비밀 키는 코드에 없음. 처음 실행 때 만들어서 data.db에 보관 → **data.db는 절대 GitHub에 올리면 안 됨**
 - 공개하는 파일은 `index.html`, `css/`, `js/`, `logo.png`만. data.db · server.js는 주소로 못 엶

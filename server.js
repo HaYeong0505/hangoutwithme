@@ -18,6 +18,37 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
+// ===== [메일] 팀 Gmail로 메일 보내기 =====
+// 메일 주소 · 앱 비밀번호는 코드에 적지 않고 이 폴더의 .env 파일에서 읽음 (.env는 .gitignore라 GitHub에 안 올라감)
+//   .env 예시:  MAIL_USER=hangoutwithme.team@gmail.com
+//               MAIL_PASS=앱비밀번호16글자
+//               MAIL_FROM_NAME=행아웃윗미
+// .env가 없거나 nodemailer가 설치 안 돼 있으면 메일만 안 보내고 나머지는 그대로 동작함
+try { process.loadEnvFile(path.join(__dirname, ".env")); } catch (e) { /* .env 없음 → 메일 꺼짐 */ }
+const MAIL_USER = process.env.MAIL_USER || "", MAIL_FROM = `"${process.env.MAIL_FROM_NAME || "행아웃윗미"}" <${MAIL_USER}>`;
+let mailer = null;
+if (MAIL_USER && process.env.MAIL_PASS) {
+  try { mailer = require("nodemailer").createTransport({ service: "gmail", auth: { user: MAIL_USER, pass: process.env.MAIL_PASS } }); }
+  catch (e) { console.log("[메일] nodemailer가 없어서 메일을 못 보내요. npm install 을 한 번 해 주세요."); }
+}
+console.log(mailer ? `[메일] 켜짐: ${MAIL_USER}` : "[메일] 꺼짐 (.env 없음) — 메일만 안 보내고 나머지는 정상");
+// sendMail(받는 주소, 제목, 글자, HTML) = 메일 보내기. 실패해도 서버는 안 멈추고 로그만 남김 (결과: true/false)
+function sendMail(to, subject, text, html) {
+  if (!mailer || !to) return Promise.resolve(false);
+  return mailer.sendMail({ from: MAIL_FROM, to, subject, text, html })
+    .then(() => true).catch(e => { console.log("[메일] 보내기 실패:", e.message); return false; });
+}
+// escHtml(글자) = 메일 HTML에 넣을 때 < > & " 를 안전하게 바꿈 (이름에 태그를 넣어도 그대로 글자로 보이게)
+const escHtml = v => String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// welcomeMail(이름, 아이디) = 회원가입 축하 메일 [제목, 글자, HTML]
+const welcomeMail = (name, id) => ["행아웃윗미 가입을 축하해요! 🎉",
+  `${name}님, 행아웃윗미에 오신 걸 환영해요!\n아이디: ${id}\n\n게시판에서 마음에 드는 팀을 찾아 지원하거나, 직접 모집글을 올려 팀원을 모아 보세요.\n\n본인이 가입한 게 아니라면 이 메일은 무시해 주세요.`,
+  `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #eee;border-radius:12px">
+<h2 style="color:#e8384f;margin:0 0 12px">행아웃윗미에 오신 걸 환영해요! 🎉</h2>
+<p><b>${escHtml(name)}</b>님, 가입을 축하해요.<br>아이디: <b>${escHtml(id)}</b></p>
+<p>게시판에서 마음에 드는 팀을 찾아 지원하거나, 직접 모집글을 올려 팀원을 모아 보세요.</p>
+<p style="color:#888;font-size:12px;margin-top:24px">본인이 가입한 게 아니라면 이 메일은 무시해 주세요.</p></div>`];
+
 // 팀채팅 첨부 파일 저장 폴더 (인터넷에 직접 공개되지 않고, /api/files/:id 로 팀원만 열 수 있음)
 const UPLOAD_DIR = path.join(__dirname, "uploads");
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -127,6 +158,7 @@ function purgeUser(id) {
   if (ph && ph.photo) fs.rm(path.join(UPLOAD_DIR, ph.photo), { force: true }, () => {});
   db.prepare("DELETE FROM profiles WHERE uid=?").run(id); // [마이페이지] 프로필도 파기
   db.prepare("DELETE FROM notis WHERE uid=?").run(id); // [공지·알림] 알림도 파기
+  db.prepare("DELETE FROM bookmarks WHERE uid=?").run(id); // [찜] 찜 목록도 파기
 }
 
 // 상태 자동 정리: 정지 기간 만료 → 해제, 미접속 → 휴면, 탈퇴 후 기간 경과 → 파기
@@ -213,17 +245,30 @@ const requireAdmin = (req, res, next) => requireUser(req, res, () => {
 const fmt = iso => iso ? new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }) : "";
 
 // ===== 회원 =====
-// 회원가입: 아이디 중복 확인 → 비밀번호 암호화(bcrypt) → 저장 → 바로 로그인 상태로
+// [가입 검사] 회원가입 · 내 정보 수정 · 비밀번호 변경이 같이 쓰는 규칙 (화면 쪽 js/account.js의 규칙과 같게)
+const ID_RE = /^[A-Za-z0-9]{4,16}$/; // 아이디: 영문 · 숫자 4~16자
+const PW_MIN = 6, PW_MAX = 12; // 비밀번호 6~12자 (account.js의 PW_MIN · PW_MAX와 같게)
+const pwOk = pw => typeof pw === "string" && pw.length >= PW_MIN && pw.length <= PW_MAX;
+const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+// emailTaken(이메일, 내 아이디) = 다른 회원이 이미 쓰는 이메일인지 (대소문자 무시, 개인정보가 파기된 회원은 빼고)
+const emailTaken = (email, me = "") => !!db.prepare("SELECT 1 FROM users WHERE LOWER(email)=LOWER(?) AND id<>? AND status<>'purged'").get(email, me);
+// 회원가입: 입력 검사 → 아이디 · 이메일 중복 확인 → 비밀번호 암호화(bcrypt) → 저장 → 바로 로그인 상태로
 app.post("/api/signup", async (req, res) => {
-  const { id, pw, name, email } = req.body;
+  const b = req.body || {}, id = str(b.id, 40), pw = b.pw, name = str(b.name, 20), email = str(b.email, 100);
   if (!id || !pw || !name || !email) return res.status(400).json({ error: "모든 항목을 입력해 주세요." });
-  if (findUser(id)) return res.status(409).json({ error: "이미 사용 중인 ID예요." });
+  if (!ID_RE.test(id)) return res.status(400).json({ error: "아이디는 영문 · 숫자 4~16자로 해 주세요." });
+  if (!pwOk(pw)) return res.status(400).json({ error: `비밀번호는 ${PW_MIN}~${PW_MAX}자로 해 주세요.` });
+  if (!isEmail(email)) return res.status(400).json({ error: "이메일 주소를 확인해 주세요. (예: name@example.com)" });
+  if (db.prepare("SELECT 1 FROM users WHERE LOWER(id)=LOWER(?)").get(id)) return res.status(409).json({ error: "이미 사용 중인 ID예요." }); // Admin · ADMIN 처럼 대소문자만 다른 아이디도 막음
+  if (emailTaken(email)) return res.status(409).json({ error: "이미 가입된 이메일이에요." });
   const hash = await bcrypt.hash(pw, 10);
   const code = newCode(); // [초대] 고유 링크 코드
   db.prepare("INSERT INTO users (id,name,email,hash,role,status,last_login,created_at,link_code) VALUES (?,?,?,?, 'user','active',?,?,?)")
     .run(id, name, email, hash, now(), now(), code);
   req.session.uid = id;
   res.json({ id, name, email, role: "user", code });
+  notify(id, "행아웃윗미에 오신 걸 환영해요! 🎉 마이페이지에서 프로필을 채우면 팀장이 나를 더 잘 알 수 있어요.", "#mypage"); // [메일] 🔔 환영 알림
+  sendMail(email, ...welcomeMail(name, id)); // [메일] 축하 메일 (기다리지 않음 → 메일이 느려도 가입은 바로 끝남)
 });
 
 // 로그인: 비밀번호 확인 → 정지·차단·탈퇴 상태 확인 (휴면이면 풀어 줌) → 세션에 아이디 저장
@@ -278,6 +323,106 @@ function withdraw(id, reason) {
   db.prepare("UPDATE apps SET st='x', updated_at=? WHERE uid=? AND st IN ('w','p')").run(now(), id); // 진행 중인 지원은 취소
 }
 
+// ===== [내 계정] 내 정보 수정 · 비밀번호 변경 (마이페이지 개인 프로필, js/account.js) =====
+// 둘 다 지금 비밀번호를 다시 확인함. 아이디는 바꿀 수 없음
+// PW_MIN · PW_MAX · pwOk · isEmail · emailTaken은 위 [가입 검사]에 있음
+// 내 정보 수정 {name(20자), email(100자), pw} → 바뀐 내 정보
+app.put("/api/me/info", requireUser, async (req, res) => {
+  const { pw } = req.body || {}, name = str((req.body || {}).name, 20), email = str((req.body || {}).email, 100);
+  if (!name) return res.status(400).json({ error: "이름을 입력해 주세요." });
+  if (!isEmail(email)) return res.status(400).json({ error: "이메일 주소를 확인해 주세요. (예: name@example.com)" });
+  if (!pw || !(await bcrypt.compare(String(pw), req.user.hash))) return res.status(401).json({ error: "지금 비밀번호가 틀렸어요." });
+  if (email.toLowerCase() !== String(req.user.email || "").toLowerCase() && emailTaken(email, req.user.id)) return res.status(409).json({ error: "다른 회원이 이미 쓰는 이메일이에요." }); // [가입 검사] 이메일을 바꿀 때만 확인
+  db.prepare("UPDATE users SET name=?, email=? WHERE id=?").run(name, email, req.user.id);
+  res.json(pub(findUser(req.user.id)));
+});
+// 비밀번호 변경 {cur, pw} → 다른 기기의 로그인(세션)은 끊고, 지금 쓰는 기기는 그대로 + 🔔 알림
+app.post("/api/me/pw", requireUser, async (req, res) => {
+  const { cur, pw } = req.body || {};
+  if (!cur || !(await bcrypt.compare(String(cur), req.user.hash))) return res.status(401).json({ error: "지금 비밀번호가 틀렸어요." });
+  if (!pwOk(pw)) return res.status(400).json({ error: `새 비밀번호는 ${PW_MIN}~${PW_MAX}자로 해 주세요.` }); // [가입 검사] 가입할 때와 같은 규칙
+  if (pw === cur) return res.status(400).json({ error: "지금과 다른 비밀번호로 해 주세요." });
+  db.prepare("UPDATE users SET hash=? WHERE id=?").run(await bcrypt.hash(pw, 10), req.user.id);
+  db.prepare("DELETE FROM sessions WHERE sid<>? AND json_extract(sess,'$.uid')=?").run(req.sessionID, req.user.id);
+  notify(req.user.id, "비밀번호가 바뀌었어요. 내가 바꾼 게 아니라면 바로 관리자에게 알려 주세요.", "");
+  res.json({ ok: true });
+});
+
+// ===== [계정 찾기] 아이디 찾기 · 비밀번호 찾기 (로그인 창 '아이디 찾기' · '비밀번호 찾기', js/account.js) =====
+// 결과는 가입한 이메일로만 보냄 → 메일이 꺼져 있으면(.env 없음) 503으로 안내만 함
+// 아이디 · 이메일이 틀려도 답은 똑같이 {ok:true} (남이 "이 아이디가 있나?"를 알아내지 못하게)
+// 비밀번호 찾기 코드는 DB가 아니라 서버 메모리(RESETS)에 해시로만 보관 → 서버를 다시 켜면 없어짐 (10분짜리라 괜찮음)
+const RESET_MIN = 10, RESET_TRIES = 5, FIND_GAP = 60 * 1000; // 코드는 10분 동안 · 5번 틀리면 없어짐 · 같은 요청은 1분에 1번
+const RESETS = new Map();   // 아이디 → { hash: 코드 해시, exp: 만료 시각(밀리초), tries: 틀린 횟수 }
+const FIND_LAST = new Map(); // "종류|입력값" → 마지막 요청 시각 (1분 안에 또 요청하면 막음)
+const sha = v => crypto.createHash("sha256").update(String(v)).digest("hex");
+// findable(회원) = 찾기 메일을 보낼 수 있는 회원인지 (관리자 · 정지 · 차단 · 탈퇴 · 파기 회원은 안 보냄)
+const findable = u => !!u && u.role !== "admin" && ["active", "dormant"].includes(u.status);
+// tooSoon(열쇠) = 같은 요청이 1분 안에 또 왔는지 (안 왔으면 지금 시각을 적어 둠)
+function tooSoon(key) {
+  const n = Date.now(), t = FIND_LAST.get(key);
+  if (t && n - t < FIND_GAP) return true;
+  if (FIND_LAST.size > 5000) FIND_LAST.clear(); // 너무 많이 쌓이면 비움
+  FIND_LAST.set(key, n); return false;
+}
+const mailOff = res => res.status(503).json({ error: "지금은 메일을 보낼 수 없어서 찾기를 쓸 수 없어요. 관리자에게 문의해 주세요." });
+const slowDown = res => res.status(429).json({ error: "방금 요청했어요. 1분 뒤에 다시 해 주세요." });
+// mailBox(제목, 내용 HTML) = 찾기 메일의 테두리 상자 (축하 메일과 같은 모양)
+const mailBox = (title, body) => `<div style="font-family:sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #eee;border-radius:12px">
+<h2 style="color:#e8384f;margin:0 0 12px">${title}</h2>${body}
+<p style="color:#888;font-size:12px;margin-top:24px">본인이 요청한 게 아니라면 이 메일은 무시해 주세요. 계정은 그대로예요.</p></div>`;
+// findIdMail(아이디 목록) = 아이디 찾기 메일 [제목, 글자, HTML]
+const findIdMail = ids => ["[행아웃윗미] 아이디 찾기 결과",
+  `이 이메일로 가입된 아이디예요.\n\n${ids.map(i => "· " + i).join("\n")}\n\n비밀번호가 기억나지 않으면 로그인 창의 '비밀번호 찾기'를 이용해 주세요.\n\n본인이 요청한 게 아니라면 이 메일은 무시해 주세요.`,
+  mailBox("아이디 찾기 결과", `<p>이 이메일로 가입된 아이디예요.</p><p style="font-size:20px">${ids.map(i => `<b>${escHtml(i)}</b>`).join("<br>")}</p><p>비밀번호가 기억나지 않으면 로그인 창의 '비밀번호 찾기'를 이용해 주세요.</p>`)];
+// resetMail(이름, 코드) = 비밀번호 찾기 인증 코드 메일 [제목, 글자, HTML]
+const resetMail = (name, code) => ["[행아웃윗미] 비밀번호 찾기 인증 코드",
+  `${name}님, 비밀번호 찾기 인증 코드예요.\n\n인증 코드: ${code}\n\n${RESET_MIN}분 안에 사이트의 '인증 코드' 칸에 입력해 주세요.\n\n본인이 요청한 게 아니라면 이 메일은 무시해 주세요. 비밀번호는 바뀌지 않아요.`,
+  mailBox("비밀번호 찾기 인증 코드", `<p><b>${escHtml(name)}</b>님, 아래 6자리 코드를 <b>${RESET_MIN}분 안에</b> 사이트의 '인증 코드' 칸에 입력해 주세요.</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px;margin:16px 0">${code}</p><p>코드를 ${RESET_TRIES}번 틀리면 없어져서 다시 받아야 해요.</p>`)];
+
+// 아이디 찾기 {email} → 그 이메일로 가입된 아이디들을 메일로 보냄
+app.post("/api/find-id", (req, res) => {
+  if (!mailer) return mailOff(res);
+  const email = str((req.body || {}).email, 100);
+  if (!isEmail(email)) return res.status(400).json({ error: "이메일 주소를 확인해 주세요. (예: name@example.com)" });
+  if (tooSoon("id|" + email.toLowerCase())) return slowDown(res);
+  const us = db.prepare("SELECT * FROM users WHERE LOWER(email)=LOWER(?)").all(email).filter(findable);
+  if (us.length) sendMail(us[0].email, ...findIdMail(us.map(u => u.id))); // 입력한 글자가 아니라 가입할 때 저장한 주소로. 기다리지 않음 (있든 없든 답이 같은 속도로 가게)
+  res.json({ ok: true });
+});
+// 비밀번호 찾기 ① {id, email} → 둘이 맞으면 6자리 코드를 메일로 (예전 코드는 없어짐)
+app.post("/api/pw-reset/request", (req, res) => {
+  if (!mailer) return mailOff(res);
+  const b = req.body || {}, id = str(b.id, 40), email = str(b.email, 100);
+  if (!id || !isEmail(email)) return res.status(400).json({ error: "아이디와 가입한 이메일을 입력해 주세요." });
+  if (tooSoon("pw|" + id.toLowerCase() + "|" + email.toLowerCase())) return slowDown(res); // 이메일을 잘못 쳤으면 바로 다시 할 수 있게 아이디+이메일로
+  const u = findUser(id);
+  if (findable(u) && String(u.email || "").toLowerCase() === email.toLowerCase()) {
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+    RESETS.set(u.id, { hash: sha(code), exp: Date.now() + RESET_MIN * 60 * 1000, tries: 0 });
+    sendMail(u.email, ...resetMail(u.name, code));
+  }
+  res.json({ ok: true });
+});
+// 비밀번호 찾기 ② {id, code, pw} → 코드가 맞으면 비밀번호를 바꾸고 모든 기기에서 로그아웃 + 🔔
+app.post("/api/pw-reset/confirm", async (req, res) => {
+  const b = req.body || {}, id = str(b.id, 40), code = str(b.code, 10), pw = b.pw;
+  if (!pwOk(pw)) return res.status(400).json({ error: `새 비밀번호는 ${PW_MIN}~${PW_MAX}자로 해 주세요.` });
+  const r = RESETS.get(id), gone = () => res.status(400).json({ error: "인증 코드가 없거나 시간이 지났어요. 코드를 다시 받아 주세요." });
+  if (!r || r.exp < Date.now()) { RESETS.delete(id); return gone(); }
+  if (!crypto.timingSafeEqual(Buffer.from(sha(code)), Buffer.from(r.hash))) {
+    if (++r.tries >= RESET_TRIES) { RESETS.delete(id); return res.status(400).json({ error: `코드를 ${RESET_TRIES}번 틀려서 없앴어요. 코드를 다시 받아 주세요.` }); }
+    return res.status(400).json({ error: `인증 코드가 틀렸어요. (${RESET_TRIES - r.tries}번 남음)` });
+  }
+  RESETS.delete(id); // 한 번 쓴 코드는 없앰
+  const u = findUser(id);
+  if (!findable(u)) return gone(); // 코드를 받은 뒤에 정지 · 탈퇴된 경우
+  db.prepare("UPDATE users SET hash=? WHERE id=?").run(await bcrypt.hash(pw, 10), u.id);
+  db.prepare("DELETE FROM sessions WHERE json_extract(sess,'$.uid')=?").run(u.id); // 혹시 누가 들어와 있었다면 쫓겨나게
+  notify(u.id, "비밀번호 찾기로 비밀번호가 바뀌었어요. 내가 한 게 아니라면 바로 관리자에게 알려 주세요.", "");
+  res.json({ ok: true });
+});
+
 // ===== 모집글 =====
 // 탈퇴한 회원의 모집글은 게시판에서 숨김
 const VISIBLE = `(SELECT status FROM users WHERE id=p.owner) NOT IN ('withdrawn','purged')`;
@@ -300,6 +445,49 @@ app.get("/api/posts", (req, res) => {
     .filter(p => !p.blinded || (u && p.owner === u.id));
   res.json(rows.map(p => postOut(p, u)));
 });
+// [찜] 관심 모집글 (js/fav.js) — 찜 목록은 bookmarks 표 (모집글이 지워지면 같이 지워짐)
+// 내 찜 목록 → [모집글 번호] (게시판에서 안 보이는 글 = 탈퇴한 팀장 글 · 남의 블라인드 글은 빼고)
+app.get("/api/my/favs", requireUser, (req, res) => {
+  const rows = db.prepare(`SELECT b.pid FROM bookmarks b JOIN posts p ON p.id=b.pid WHERE b.uid=? AND ${VISIBLE} AND (p.blinded=0 OR p.owner=?) ORDER BY b.created_at DESC`).all(req.user.id, req.user.id);
+  res.json(rows.map(r => r.pid));
+});
+// 찜 켜기/끄기 {on: true/false}. 내가 만든 팀은 찜 못 함. 이미 찜했는데 또 켜도 오류 아님
+app.post("/api/posts/:id/fav", requireUser, (req, res) => {
+  const p = db.prepare(`SELECT * FROM posts p WHERE p.id=? AND ${VISIBLE}`).get(+req.params.id);
+  if (!p || (p.blinded && p.owner !== req.user.id)) return res.status(404).json({ error: "없거나 볼 수 없는 모집글이에요." });
+  if (p.owner === req.user.id) return res.status(400).json({ error: "내가 만든 팀은 찜할 수 없어요." });
+  if ((req.body || {}).on) db.prepare("INSERT OR IGNORE INTO bookmarks (uid,pid,created_at) VALUES (?,?,?)").run(req.user.id, p.id, now());
+  else db.prepare("DELETE FROM bookmarks WHERE uid=? AND pid=?").run(req.user.id, p.id);
+  res.json({ ok: true, on: !!(req.body || {}).on });
+});
+
+// [팀장 프로필] (js/leader.js) — 모집글 상세에서 팀장 이름을 누르면 보이는 창. 로그인한 회원만
+//   게시판에서 볼 수 있는 모집글의 팀장만 (탈퇴한 팀장 글 · 남의 블라인드 글은 404)
+const leaderPost = (req, res) => {
+  const p = db.prepare(`SELECT * FROM posts p WHERE p.id=? AND ${VISIBLE}`).get(+req.params.id);
+  if (!p || (p.blinded && p.owner !== req.user.id)) { res.status(404).json({ error: "없거나 볼 수 없는 모집글이에요." }); return null; }
+  return p;
+};
+// 프로필(소속 · 경력 · 수상 · 포폴) + 별점 평균 · 후기 수 + 최근 후기 3개(쓴 사람 이름은 안 보냄) + 팀장으로 만든 팀 수 · 완료한 프로젝트 수
+app.get("/api/posts/:id/leader", requireUser, (req, res) => {
+  const p = leaderPost(req, res); if (!p) return;
+  const u = findUser(p.owner), prof = profOf(u.id);
+  const recent = db.prepare("SELECT r.stars, r.body, r.created_at, IFNULL(pp.name,'') team FROM reviews r LEFT JOIN posts pp ON pp.id=r.pid WHERE r.to_uid=? ORDER BY r.id DESC LIMIT 3").all(u.id)
+    .map(r => ({ s: r.stars, t: r.body, team: r.team, at: ymd(r.created_at) }));
+  res.json({ name: u.name, photo: !!prof.photo, aff: prof.aff, car: prof.car, aw: prof.aw, pf: prof.pf,
+    rating: ratingOf(u.id), reviews: db.prepare("SELECT COUNT(*) n FROM reviews WHERE to_uid=?").get(u.id).n, recent,
+    led: db.prepare("SELECT COUNT(*) n FROM posts WHERE owner=?").get(u.id).n,
+    done: db.prepare("SELECT COUNT(*) n FROM posts WHERE owner=? AND done_at IS NOT NULL").get(u.id).n });
+});
+// 팀장 프로필 사진
+app.get("/api/posts/:id/leader/photo", requireUser, (req, res) => {
+  const p = leaderPost(req, res); if (!p) return;
+  const ph = db.prepare("SELECT photo FROM profiles WHERE uid=?").get(p.owner);
+  if (!ph || !ph.photo) return res.status(404).json({ error: "사진이 없어요." });
+  res.set({ "Content-Type": ph.photo.endsWith(".png") ? "image/png" : "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache" });
+  fs.createReadStream(path.join(UPLOAD_DIR, ph.photo)).on("error", () => res.status(404).end()).pipe(res);
+});
+
 // readPostBody(보낸 내용, 지금 최대 인원) = 모집글 작성·수정 때 보낸 값 검사하고 정리하기
 //   ctitle = 공모전 이름 (등록된 공모전만) → contest_id로 바꿈
 //   [모집 직무] slots [{r, n, done}] (예전 방식 need ["기획"]도 받음 → 직무마다 1명)
@@ -590,7 +778,18 @@ const tn = p => "[" + (p ? p.name : "삭제된 팀") + "]";
 
 // 공지 목록: 누구나 (로그인 안 해도). 고정 먼저, 그다음 최신 순 50개. ed = 고친 시각 (안 고쳤으면 "")
 const noticeOut = n => ({ id: n.id, title: n.title, body: n.body, pin: !!n.pin, at: n.created_at, ed: n.updated_at !== n.created_at ? n.updated_at : "" });
-app.get("/api/notices", (req, res) => res.json(db.prepare("SELECT * FROM notices ORDER BY pin DESC, id DESC LIMIT 50").all().map(noticeOut)));
+//   [새 공지] 로그인했으면 공지마다 r = 읽었는지 (로그인 안 하면 r 없음)
+app.get("/api/notices", (req, res) => {
+  const u = viewer(req), seen = u && new Set(db.prepare("SELECT nid FROM notice_reads WHERE uid=?").all(u.id).map(r => r.nid));
+  res.json(db.prepare("SELECT * FROM notices ORDER BY pin DESC, id DESC LIMIT 50").all().map(n => seen ? { ...noticeOut(n), r: seen.has(n.id) } : noticeOut(n)));
+});
+// [새 공지] 공지 하나 읽음 (이미 읽었어도 오류 아님)
+app.post("/api/notices/:id/read", requireUser, (req, res) => {
+  const n = db.prepare("SELECT id FROM notices WHERE id=?").get(+req.params.id);
+  if (!n) return res.status(404).json({ error: "없는 공지예요." });
+  db.prepare("INSERT OR IGNORE INTO notice_reads (uid,nid) VALUES (?,?)").run(req.user.id, n.id);
+  res.json({ ok: true });
+});
 // readNotice(요청 내용) = 제목 100자 · 내용 2000자 · 고정 여부로 정리
 const readNotice = b => ({ title: str((b || {}).title, 100), body: str((b || {}).body, 2000), pin: (b || {}).pin ? 1 : 0 });
 // 관리자: 공지 쓰기 {title, body, pin} / 고치기 / 지우기
@@ -598,7 +797,8 @@ app.post("/api/admin/notices", requireAdmin, (req, res) => {
   const n = readNotice(req.body);
   if (!n.title || !n.body) return res.status(400).json({ error: "제목과 내용을 입력해 주세요." });
   const t = now();
-  db.prepare("INSERT INTO notices (title,body,pin,uid,created_at,updated_at) VALUES (?,?,?,?,?,?)").run(n.title, n.body, n.pin, req.user.id, t, t);
+  const nid = db.prepare("INSERT INTO notices (title,body,pin,uid,created_at,updated_at) VALUES (?,?,?,?,?,?)").run(n.title, n.body, n.pin, req.user.id, t, t).lastInsertRowid;
+  db.prepare("INSERT OR IGNORE INTO notice_reads (uid,nid) VALUES (?,?)").run(req.user.id, nid); // [새 공지] 쓴 사람은 읽은 걸로
   res.json({ ok: true });
 });
 app.put("/api/admin/notices/:id", requireAdmin, (req, res) => {
@@ -710,13 +910,19 @@ const teamFile = (pid, fid) => fid ? db.prepare("SELECT * FROM files WHERE id=? 
 // 팀채팅 전체 내용 한 번에 불러오기
 app.get("/api/teams/:pid", requireMember, (req, res) => {
   const pid = req.team.id, me = req.user.id;
+  // [안 읽은 채팅] 채팅 탭을 보고 있으면(?seen=1) 지금 마지막 메시지까지 읽음 (앞으로만, 뒤로 안 돌아감)
+  if (req.query.seen) db.prepare(`INSERT INTO team_read (uid,pid,last_mid) VALUES (?,?,(SELECT IFNULL(MAX(id),0) FROM team_msgs WHERE pid=?))
+    ON CONFLICT(uid,pid) DO UPDATE SET last_mid=MAX(last_mid, excluded.last_mid)`).run(me, pid, pid);
+  // [안 읽은 채팅] 팀원마다 어디까지 읽었는지 (l = 읽은 마지막 메시지 번호, 한 번도 안 열었으면 0)
+  const reads = db.prepare("SELECT tm.uid, IFNULL(r.last_mid,0) l FROM team_members tm LEFT JOIN team_read r ON r.uid=tm.uid AND r.pid=tm.pid WHERE tm.pid=?").all(pid);
   const file = fid => { const f = fid && db.prepare("SELECT * FROM files WHERE id=?").get(fid); return f ? { fid: f.id, fn: f.name, fk: fileKind(f.mime) } : {}; };
   const nt = db.prepare("SELECT n.*, u.name uname FROM team_nt n JOIN users u ON u.id=n.uid WHERE n.pid=? ORDER BY n.id DESC").all(pid)
     .map(n => ({ id: n.id, t: n.title, b: n.body, u: n.url || "", w: n.uname, at: n.created_at, can: canEditNotice(req, n), ...file(n.fid) }));
   const msgs = db.prepare(`SELECT m.*, u.name uname, (SELECT COUNT(*) FROM team_msg_ck c WHERE c.mid=m.id AND c.uid!=?) ck,
       EXISTS(SELECT 1 FROM team_msg_ck c WHERE c.mid=m.id AND c.uid=?) my
     FROM team_msgs m JOIN users u ON u.id=m.uid WHERE m.pid=? ORDER BY m.id DESC LIMIT 500`).all(me, me, pid).reverse()
-    .map(m => ({ id: m.id, w: m.uname, t: m.text, at: m.created_at, ck: m.ck, my: m.my ? 1 : 0, me: m.uid === me ? 1 : 0 }));
+    .map(m => ({ id: m.id, w: m.uname, t: m.text, at: m.created_at, ck: m.ck, my: m.my ? 1 : 0, me: m.uid === me ? 1 : 0,
+      ur: reads.filter(x => x.uid !== m.uid && x.l < m.id).length })); // ur: [안 읽은 채팅] 아직 안 읽은 팀원 수 (보낸 사람 빼고)
   const lib = db.prepare("SELECT * FROM team_lib WHERE pid=? ORDER BY id DESC").all(pid)
     .map(x => ({ id: x.id, k: x.kind, n: x.name, u: x.url || "", can: canDelLib(req, x), ...file(x.fid) }));
   const vt = db.prepare("SELECT * FROM team_vt WHERE pid=? ORDER BY id DESC").all(pid).map(v => {

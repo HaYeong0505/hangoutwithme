@@ -3,7 +3,7 @@
 // openM(HTML, 너비) = 가운데 팝업 창 열기 / closeM() = 닫기
 function openM(h,w){$("#bx").innerHTML=h;$("#bx").style.maxWidth=w||"";$("#md").classList.add("on")}const closeM=()=>$("#md").classList.remove("on");
 // authM() = 로그인/회원가입 창 (S.am이 "up"이면 이메일·이름 칸이 더 나옴)
-function authM(){const up=S.am==="up";openM(`<div class="tabs" style="margin:0 0 8px"><button class="${up?"":"on"}" data-a="am" data-v="in">로그인</button><button class="${up?"on":""}" data-a="am" data-v="up">회원가입</button></div>${up?`<label for="ae">이메일</label><input id="ae" type="email"><label for="an">이름</label><input id="an">`:""}<label for="aid">ID</label><input id="aid"><label for="apw">비밀번호</label><input id="apw" type="password">
+function authM(){const up=S.am==="up";openM(`<div class="tabs" style="margin:0 0 8px"><button class="${up?"":"on"}" data-a="am" data-v="in">로그인</button><button class="${up?"on":""}" data-a="am" data-v="up">회원가입</button></div>${up?`<label for="ae">이메일</label><input id="ae" type="email" maxlength="100" placeholder="name@example.com"><label for="an">이름</label><input id="an" maxlength="20">`:""}<label for="aid">ID</label><input id="aid"${up?` maxlength="16" placeholder="영문 · 숫자 4~16자"`:""}><label for="apw">비밀번호</label><input id="apw" type="password"${up?` placeholder="${PW_MIN}~${PW_MAX}자" autocomplete="new-password"`:""}>${up?`<label for="apw2">비밀번호 확인</label><input id="apw2" type="password" autocomplete="new-password">`:""/* [가입 검사] 안내 문구 · 비밀번호 확인 칸 */}${up?"":`<p style="margin:8px 0 0;text-align:right"><button class="btn sm o" data-a="acFind" data-v="id">아이디 찾기</button> <button class="btn sm o" data-a="acFind" data-v="pw">비밀번호 찾기</button></p>`/* [계정 찾기] account.js */}
 <div class="row" style="justify-content:flex-end"><button class="btn o" data-a="close">취소</button><button class="btn r" data-a="authOk">${up?"가입하기":"로그인"}</button></div>`)}
 // [게시판 파트] 지원 모달: 희망 직무 + 자기소개서 (r = 상세 화면에서 누른 직무를 미리 선택)
 function applyM(id,r){const t=TM.find(x=>x.id===id),c=ctOf(t);openM(`<p class="m" style="margin:0">${E(c.t)}</p><h3 style="margin:0 0 2px">${E(t.name)} 지원하기</h3><p class="m" style="margin:0"><span class="lv l${t.lv}">${LV[t.lv]}</span> ${E(t.cond)}</p>
@@ -22,7 +22,7 @@ if(!r.ok){const err=new Error(j.error||"요청에 실패했어요. 서버가 켜
 // 서버에서 모집글·내 지원·받은 신청서를 다시 불러옴 (로그인/로그아웃이나 데이터가 바뀐 뒤 호출)
 // clearUserCache() = 로그인·로그아웃할 때 앞 사람의 데이터(팀채팅 방 · 받은 초대 · 대시보드 · 링크 화면)를 브라우저에서 지움
 function clearUserCache(){for(const k in R)delete R[k];for(const k in IVT)delete IVT[k];for(const k in UPG)delete UPG[k];INV=[];DASH=null}
-function loadAll(){mpLoadProf();mpLoadRv();loadAnn();loadNoti();loadInv();loadDash(); // [마이페이지] 내 프로필 · 완료된 프로젝트 · 후기 + [공지·알림] 공지 · 내 알림 + [초대] 받은 초대 + [대시보드]
+function loadAll(){mpLoadProf();mpLoadRv();loadAnn();loadNoti();loadInv();loadDash();loadFav(); // [마이페이지] 내 프로필 · 완료된 프로젝트 · 후기 + [공지·알림] 공지 · 내 알림 + [초대] 받은 초대 + [대시보드] + [찜] 관심 모집글
 return Promise.all([api("/api/posts"),S.user?api("/api/my/apps"):[],S.user?api("/api/my/recv"):[],loadC()]) // loadC = [공모전 관리] 공모전 목록(C)을 서버에서 받기 (cid 연결 전에)
 .then(([ps,ap,rv])=>{TM.splice(0,TM.length,...ps);TM.forEach(t=>{t.cid=cidOf(t)}); // [게시판·주요공모전] 공모전 번호(cid) 연결
 // 서버 상태 p(합격)·r(불합격)는 화면에서 '결과 확인 요망(c)'으로 보임
@@ -39,7 +39,7 @@ const chatTime=at=>{const x=new Date(at),t=x.toLocaleTimeString("ko-KR",{hour:"n
 // loadRoom(팀 번호) = 서버에서 그 팀채팅 방 내용을 받아 R[팀 번호]에 넣고 다시 그림
 function loadRoom(pid,soft){
 if(roomP[pid])return roomP[pid].then(()=>loadRoom(pid,soft)); // 이미 불러오는 중이면 끝난 뒤 한 번 더
-roomP[pid]=api(`/api/teams/${pid}`).then(d=>{const s=JSON.stringify(d);if(R[pid]&&R[pid]._s===s)return; // 바뀐 게 없으면 그대로
+roomP[pid]=api(`/api/teams/${pid}${location.hash==="#team"&&S.tt==="chat"&&pid===S.tid&&document.visibilityState==="visible"?"?seen=1":""/* [안 읽은 채팅] 채팅 탭을 보고 있으면 읽음 */}`).then(d=>{const s=JSON.stringify(d);if(R[pid]&&R[pid]._s===s)return; // 바뀐 게 없으면 그대로
 d._s=s;d.msgs.forEach(m=>m.h=chatTime(m.at));
 d.nt.forEach(n=>{n.d=dayLabel(n.at);n.f=n.fid?"/api/files/"+n.fid:""});d.lib.forEach(x=>{x.f=x.fid?"/api/files/"+x.fid:""});
 R[pid]=d;if(["#team","#mypage"].includes(location.hash))soft?softRender():render()})
@@ -70,7 +70,10 @@ if(a.startsWith("nx"))return nxAct(a,b); // [공지·알림] 📢 🔔 · 공지
 if(a.startsWith("iv"))return ivAct(a,b); // [초대] 고유 링크 · 팀 초대 · 수락/거절은 invite.js에서 처리
 if(a.startsWith("cm"))return cmAct(a,b); // [공모전 관리] 관리자 공모전 등록 · 회원 등록 요청은 contest-manage.js에서 처리
 if(a.startsWith("ds"))return dsAct(a,b); // [대시보드] 마이페이지 대시보드는 dashboard.js에서 처리
+if(a.startsWith("ac"))return acAct(a,b); // [내 계정] 내 정보 수정 · 비밀번호 변경은 account.js에서 처리
 if(a.startsWith("rs"))return rsAct(a,b); // [모집 직무] 모집글 작성 화면의 직무 추가는 roles.js에서 처리
+if(a.startsWith("fv"))return fvAct(a,b); // [찜] 관심 모집글 ☆/★ 는 fav.js에서 처리
+if(a.startsWith("ld"))return ldAct(a,b); // [팀장 프로필] 모집글 상세의 팀장 프로필 창은 leader.js에서 처리
 switch(a){
 // ---- 회원: 로그인 · 회원가입 · 로그아웃 · 탈퇴 ----
 case"login":case"join":S.am=a==="join"?"up":"in";return authM();
@@ -79,7 +82,7 @@ case"sl":{const t=document.getElementById(d.k);if(t)t.scrollBy({left:+d.v*t.clie
 case"am":S.am=d.v;return authM();
 // 로그인/회원가입: 서버(/api/login, /api/signup)에 확인을 요청하고, 성공하면 서버가 돌려준 사용자 정보로 로그인 상태를 만듦
 case"authOk":{const id=$("#aid").value.trim(),pw=$("#apw").value,up=S.am==="up";if(!id||!pw)return toast("ID와 비밀번호를 입력해 주세요.");
-const body={id,pw};if(up){body.name=$("#an").value.trim();body.email=$("#ae").value.trim();if(!body.name||!body.email)return toast("이메일과 이름을 입력해 주세요.")}
+const body={id,pw};if(up){body.name=$("#an").value.trim();body.email=$("#ae").value.trim();if(!body.name||!body.email)return toast("이메일과 이름을 입력해 주세요.");const bad=signupError(id,pw,$("#apw2").value,body.email);if(bad)return toast(bad)/* [가입 검사] account.js */}
 b.disabled=true;
 api(up?"/api/signup":"/api/login","POST",body).then(u=>{S.user=u;clearUserCache();closeM();toast(up?"가입이 완료됐어요.":u.wasDormant?"휴면 상태가 해제됐어요. 다시 오신 걸 환영해요!":"로그인했어요.");loadAll()}).catch(e=>{b.disabled=false;toast(e.message)});
 return}

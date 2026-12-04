@@ -16,7 +16,7 @@ openM(`<h3>삭제할까요?</h3><button data-a="close">취소</button>`, "560px"
 창 안 버튼도 `data-a`로 동작함 (`close` → 닫기).
 
 ### `authM()`
-로그인/회원가입 창. `S.am`이 `"up"`이면 이메일 · 이름 칸이 더 생김.
+로그인/회원가입 창. `S.am`이 `"up"`이면 이메일 · 이름 칸이 더 생김. 로그인 탭에는 비밀번호 칸 아래 [아이디 찾기] · [비밀번호 찾기] 버튼 (`account.js`의 `acFindAct`, [account.md](account.md)).
 **예:** 위쪽 "회원가입" 클릭 → `act("join")` → `S.am="up"` → `authM()`
 
 ### `applyM(팀 번호, 직무)`
@@ -58,7 +58,7 @@ send(b, `/api/apps/${x.aid}/decide`, "POST", {ok:true}, "합격 처리했어요.
 서버에서 **모집글 · 내 지원 · 받은 신청서**를 한꺼번에 다시 받아 `TM`, `S.apps`, `S.recv`에 넣고 `render()`.
 - 마이페이지 프로필도 같이 불러옴 (`mpLoadProf()`)
 - 📢 공지 · 🔔 내 알림도 같이 불러옴 (`loadAnn()` · `loadNoti()`, [notice.js](notice.md))
-- 받은 팀 초대 · 대시보드도 같이 불러옴 (`loadInv()` [invite.js](invite.md) · `loadDash()` [dashboard.js](dashboard.md))
+- 받은 팀 초대 · 대시보드도 같이 불러옴 (`loadInv()` [invite.js](invite.md) · `loadDash()` [dashboard.js](dashboard.md) · 내 찜 목록 `loadFav()` [fav.js](fav.md))
 - 공모전 목록(`C`)을 모집글과 같이 받음 (`loadC()`, [contest-manage.js](contest-manage.md)) → 그 뒤에 `cid` 연결
 
 ### `clearUserCache()`
@@ -102,7 +102,7 @@ case"awDel": S.prof.aw.splice(+d.i, 1); mpSaveProf("수상내역을 삭제했어
 - `break`로 끝나면 → 맨 아래 `render()`로 다시 그림 / `return`으로 끝나면 → 안 그림 (창을 열었거나, 요청이 끝나면 알아서 그려질 때)
 - `adm`으로 시작하는 이름은 `page-admin.js`의 `admAct()`로 넘김
 - `nx`로 시작하는 이름(📢 🔔 · 공지 관리)은 `notice.js`의 `nxAct()`로 넘김
-- `iv`(초대) → `invite.js`의 `ivAct()` · `cm`(공모전 관리) → `contest-manage.js`의 `cmAct()` · `ds`(대시보드) → `dashboard.js`의 `dsAct()` · `rs`(모집 직무) → `roles.js`의 `rsAct()`
+- `iv`(초대) → `invite.js`의 `ivAct()` · `cm`(공모전 관리) → `contest-manage.js`의 `cmAct()` · `ds`(대시보드) → `dashboard.js`의 `dsAct()` · `rs`(모집 직무) → `roles.js`의 `rsAct()` · `ac`(내 계정) → `account.js`의 `acAct()` · `fv`(찜) → `fav.js`의 `fvAct()` · `ld`(팀장 프로필) → `leader.js`의 `ldAct()`
 
 ### case 목록
 
@@ -110,7 +110,7 @@ case"awDel": S.prof.aw.splice(+d.i, 1); mpSaveProf("수상내역을 삭제했어
 | 이름 | 하는 일 |
 |---|---|
 | `login` · `join` · `am` | 로그인/회원가입 창 열기 · 탭 바꾸기 |
-| `authOk` | 입력 검사 → `/api/login` 또는 `/api/signup` → `S.user`에 넣고 `loadAll()` |
+| `authOk` | 입력 검사(회원가입은 `account.js`의 `signupError()`) → `/api/login` 또는 `/api/signup` → `S.user`에 넣고 `loadAll()` |
 | `logout` | 서버 세션 지우기 + 화면 상태 비우기 → 홈 |
 | `quit` → `quitOk` | 탈퇴 창 → 비밀번호 확인 → `DELETE /api/me` |
 | `close` | 창 닫기 |
