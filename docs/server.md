@@ -1,4 +1,4 @@
-# server.js — 서버 (API · DB)
+# 서버 — server.js · lib/ · api/ (API · DB)
 
 **담당:** API 담당. 고치기 전에 단톡방에 말하기. 고친 뒤엔 `Ctrl + C` → `npm start`로 다시 켜야 반영됨.
 
@@ -6,11 +6,44 @@
 
 ---
 
+## 파일 구성
+
+예전에는 `server.js` 한 파일(약 1,500줄)에 다 있었는데, **기능별 파일로 나눔.** 코드 내용은 그대로 옮김.
+
+| 파일 | 내용 |
+|---|---|
+| `server.js` | 시작점. `lib/` 불러오기 → 웹 서버 만들기(JSON · 세션 · 화면 파일 공개) → `api/` 연결 → 서버 켜기 |
+| `lib/config.js` | `.env` 읽기 · 업로드 폴더(`UPLOAD_DIR`) · 정책 값(`DORMANT_DAYS` · `PURGE_DAYS` · `SUSPEND_DAYS` · `REPORT_REASONS`) |
+| `lib/util.js` | DB를 안 쓰는 작은 도우미: `now` · `daysAgo` · `daysLater` · `fmt` · `ymd` · `str` · `isDate` · `isUrl` · `textList` |
+| `lib/mail.js` | 메일 보내기 `sendMail` · 가입 축하 메일 ([mail.md](mail.md)) |
+| `lib/data.js` | 여러 API가 같이 쓰는 DB 함수: `findUser` · `findPost` · `memOf` · `postOut` · `notify` · `sweep` · `chatState` … (아래 '주요 함수') |
+| `lib/session.js` | 세션 비밀 키 · 세션을 `sessions` 표에 저장하는 `SqliteStore` |
+| `lib/auth.js` | 문지기: `requireUser` · `requireAdmin` · `requireMember` · `viewer` · `isLocal` |
+| `lib/startup.js` | 서버 켤 때 한 번: 관리자 계정 자동 생성 · 고유 링크 코드 채우기 · 1시간마다 `sweep()` |
+| `api/account.js` | 회원: 가입 · 로그인 · 로그아웃 · 탈퇴 · 내 정보 수정 · 비밀번호 변경 · 아이디/비밀번호 찾기 |
+| `api/posts.js` | 모집글: 목록 · 작성 · 수정 · 삭제 · 마감 · 찜 · 팀장 프로필 |
+| `api/apps.js` | 지원: 지원 · 취소 · 내 지원 · 받은 신청서 · 합격/불합격 · 결과 확인 · 불참여 |
+| `api/profile.js` | 마이페이지 프로필 · 프로필 사진 |
+| `api/reviews.js` | 완료된 프로젝트 · 후기 |
+| `api/notices.js` | 사이트 공지(📢, 관리자 쓰기 포함) · 내 알림(🔔) |
+| `api/reports.js` | 모집글 · 회원 신고 |
+| `api/teams.js` | 팀채팅 전부 (파일 · 공지 · 채팅 · 자료 · 투표 · 일정 · 시간 조율 · 팀원 관리 · 프로젝트 완료) |
+| `api/invites.js` | 회원 고유 링크 · 팀 초대 |
+| `api/contests.js` | 주요공모전 (관리자 등록 · 수정 · 삭제 포함) · 회원 등록 요청 |
+| `api/dashboard.js` | 마이페이지 대시보드 |
+| `api/admin.js` | 관리자: 회원 · 모집글 · 매칭 현황 · 신고 처리 |
+
+- **어떤 API가 어디 있는지 모르겠으면** VS Code에서 `Ctrl + Shift + F` → 주소(예: `/api/posts/:id/apply`)로 찾기
+- `api/` 파일은 `const { … } = require("../lib/…")`로 필요한 함수만 가져다 씀. 새 함수를 여러 API에서 같이 쓰려면 `lib/data.js`(DB 씀)나 `lib/util.js`(DB 안 씀)에 만들고 `module.exports`에 이름 추가
+- 새 기능 파일(`api/새파일.js`)을 만들면 `server.js`의 "API 연결"에 `app.use(require("./api/새파일"));` 한 줄 추가
+
+---
+
 ## 기본 읽는 법
 
 ```js
-app.post("/api/posts/:id/apply", requireUser, (req, res) => {
-//  ①방식   ②주소 (:id 자리에 번호)  ③문지기    ④할 일
+router.post("/api/posts/:id/apply", requireUser, (req, res) => {   // api/apps.js
+//     ①방식   ②주소 (:id 자리에 번호)  ③문지기    ④할 일
   const p = findPost(+req.params.id);        // 주소의 :id → req.params.id
   const intro = req.body.intro;              // 화면이 보낸 내용 → req.body
   if (!p) return res.status(404).json({ error: "없는 글" });  // 실패: 이 글자가 화면 토스트에 뜸
@@ -38,7 +71,7 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 
 ## DB 표 (data.db)
 
-표 정의는 `db/schema/*.sql`, 전체 구조 · 규칙은 [db-design.md](db-design.md). `server.js`는 `const { db } = require("./db")`로 받아서 씀.
+표 정의는 `db/schema/*.sql`, 전체 구조 · 규칙은 [db-design.md](db-design.md). `lib/data.js`가 `const { db } = require("../db")`로 받아서 내보내고, `api/` 파일들은 `require("../lib/data")`에서 `db`를 가져다 씀.
 
 | 표 | 내용 |
 |---|---|
@@ -80,11 +113,13 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 
 ### 회원 상태 `status`
 `active` 정상 · `suspended` 일시 정지(기간 끝나면 자동 해제) · `banned` 영구 차단 · `dormant` 휴면(90일 미접속, 로그인하면 풀림) · `withdrawn` 탈퇴(30일 보관) · `purged` 파기(이름 · 이메일 · 비밀번호 지움)
-→ `sweep()`이 1시간마다 자동 정리. 숫자는 맨 위 `DORMANT_DAYS` · `PURGE_DAYS`에서 바꿈.
+→ `sweep()`이 1시간마다 자동 정리. 숫자는 `lib/config.js`의 `DORMANT_DAYS` · `PURGE_DAYS`에서 바꿈.
 
 ---
 
 ## 주요 함수
+
+> 어디 있나: `notify` · `findUser` · `findPost` · `memOf` · `postOut` · `profOf` · `ratingOf` · `chatState` · `sweep` 등 여러 API가 같이 쓰는 것은 `lib/data.js`, `isLocal` · `isMember`는 `lib/auth.js`, `ymd` · `str` · `isDate` · `isUrl` · `textList`는 `lib/util.js`. 한 기능만 쓰는 것(`readPostBody` · `photoExt` · `canReceive` · `codeOf` · `readContest` · `noticeOut` 등)은 그 기능의 `api/*.js` 안에 있음
 
 | 함수 | 하는 일 |
 |---|---|
@@ -239,6 +274,6 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 - [계정 찾기] 아이디 · 비밀번호 찾기는 **결과를 가입한 이메일로만** 보내고, 화면 답은 아이디 · 이메일이 맞든 틀리든 같음. 인증 코드는 서버 메모리에 해시로만(10분, 5번 틀리면 삭제), 같은 요청은 1분에 1번
 - **관리자는 localhost에서만** 로그인됨 (`isLocal`, `adminBlocked`). 터널로 들어오면 일반 오류로 거절
 - 세션 비밀 키는 코드에 없음. 처음 실행 때 만들어서 data.db에 보관 → **data.db는 절대 GitHub에 올리면 안 됨**
-- 공개하는 파일은 `index.html`, `css/`, `js/`, `logo.png`만. data.db · server.js는 주소로 못 엶
+- 공개하는 파일은 `index.html`, `css/`, `js/`, `logo.png`만. data.db · server.js · lib/ · api/는 주소로 못 엶
 - 업로드 파일은 확장자로 형식을 정하고, 팀원만 열 수 있음
 - 프로필 사진은 **파일 내용**으로 png/jpg인지 확인(`photoExt`)하고, 본인과 지원받은 팀장만 열 수 있음. 응답은 `no-cache`라 다른 계정으로 바꿔 로그인하면 브라우저도 다시 확인함

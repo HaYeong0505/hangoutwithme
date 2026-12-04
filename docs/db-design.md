@@ -12,7 +12,7 @@
 |---|---|
 | `data.db` | DB 파일 하나 (깃에 안 올림). 없으면 서버가 켤 때 만듦 |
 | `db/schema/01_account.sql` ~ `05_admin.sql` | 표 정의. **서버를 켤 때마다 번호 순서대로 실행** (`CREATE … IF NOT EXISTS`라서 이미 있으면 그대로) |
-| `db/index.js` | DB 열기 + 외래 키 검사 켜기 + 스키마 실행 + `seed.js`의 새 공모전 추가. `server.js`는 `const { db } = require("./db")` 한 줄만 씀 |
+| `db/index.js` | DB 열기 + 외래 키 검사 켜기 + 스키마 실행 + `seed.js`의 새 공모전 추가. `lib/data.js`가 `const { db } = require("../db")` 한 줄로 받아서 `api/` 파일들에 나눠 줌 |
 | `db/migrate.js` | **예전 구조 data.db를 자동 변환** (아래) |
 | `db/seed.js` | **공모전 전용 파일.** `CONTESTS` 목록에 적고 서버를 다시 켜면 추가됨. 한 번 넣은 이름은 `app_settings`(`seed_contests`)에 기억 → 관리자 화면에서 지우거나 고쳐도 되살아나지 않음. 잘못 적은 항목은 서버 창에 이유를 알려 주고 건너뜀. 기본 공모전은 없음 (새 DB는 공모전 0개 → 적거나 관리자가 등록해야 모집글을 쓸 수 있음) |
 

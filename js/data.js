@@ -13,7 +13,7 @@ const TM=[]; // 서버(/api/posts)에서 받아 채움 (t.desc = 팀 설명, t.c
 const ctOf=t=>C.find(c=>c.t===t.ctitle)||{t:t.ctitle,h:"",d:"",info:"",roles:[]};
 // cidOf(모집글) = 그 모집글의 공모전 번호 (목록 C에 없는 공모전이면 0)
 const cidOf=t=>(C.find(c=>c.t===t.ctitle)||{}).id||0;
-const RPR=["스팸·홍보","욕설·비방","허위 정보","부적절한 내용","기타"]; // 신고 사유 (server.js와 같아야 함)
+const RPR=["스팸·홍보","욕설·비방","허위 정보","부적절한 내용","기타"]; // 신고 사유 (lib/config.js의 REPORT_REASONS와 같아야 함)
 // S = 화면 상태를 모아 두는 곳 (새로고침하면 처음으로 돌아감)
 //   user 로그인한 사람(없으면 null) · am 로그인 창 탭(in 로그인 / up 회원가입) · f 게시판 단계 탭
 //   tid 지금 보는 팀채팅 번호 · tt 팀채팅 탭 · lf 자료 필터 · cm/mm 팀채팅/마이페이지 캘린더의 연·월 (m은 0부터: 10 = 11월)

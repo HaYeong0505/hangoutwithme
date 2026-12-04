@@ -1,4 +1,4 @@
-# server.js [메일] — 📧 회원가입 축하 메일 · 🎉 환영 알림 · 아이디 · 비밀번호 찾기 메일
+# lib/mail.js [메일] — 📧 회원가입 축하 메일 · 🎉 환영 알림 · 아이디 · 비밀번호 찾기 메일
 
 **담당:** 마이페이지 · 계정
 
@@ -6,13 +6,13 @@
 
 ## 📍 이 문서가 설명하는 코드
 
-메일 기능은 따로 파일이 없고 **server.js 안에 있음.** server.js에서 `Ctrl+F` → **`[메일]`** 로 찾으면 다 나옴.
+메일 보내기는 **`lib/mail.js`**, 메일을 보내는 곳(회원가입 · 계정 찾기)은 **`api/account.js`**에 있음. VS Code에서 `Ctrl+Shift+F` → **`[메일]`** 로 찾으면 다 나옴.
 
 | 파일 | 위치 | 내용 |
 |---|---|---|
-| `server.js` | 맨 위쪽 `// ===== [메일] 팀 Gmail로 메일 보내기 =====` 부터 `welcomeMail` 끝까지 (지금 약 21~50줄) | `.env` 읽기 · `mailer` · `sendMail()` · `escHtml()` · `welcomeMail()` |
-| `server.js` | 회원가입 `app.post("/api/signup", …)` 맨 끝 두 줄 (`// [메일]` 주석이 붙은 줄, 지금 약 269~270줄) | 🔔 환영 알림 `notify(…)` · 📧 축하 메일 `sendMail(…)` |
-| `server.js` | `// ===== [계정 찾기] 아이디 찾기 · 비밀번호 찾기 =====` 부분 (`[메일]`이 아니라 **`[계정 찾기]`**로 찾기) | 아이디 찾기 · 비밀번호 찾기 메일 `findIdMail()` · `resetMail()` · `mailBox()` (화면 쪽은 [account.md](account.md)) |
+| `lib/mail.js` | 파일 전체 (`// ===== [메일] 팀 Gmail로 메일 보내기 =====` 부터 `welcomeMail` 끝까지). `.env` 읽기는 `lib/config.js` 맨 위 한 줄 | `.env` 읽기 · `mailer` · `sendMail()` · `escHtml()` · `welcomeMail()` |
+| `api/account.js` | 회원가입 `router.post("/api/signup", …)` 맨 끝 두 줄 (`// [메일]` 주석이 붙은 줄) | 🔔 환영 알림 `notify(…)` · 📧 축하 메일 `sendMail(…)` |
+| `api/account.js` | `// ===== [계정 찾기] 아이디 찾기 · 비밀번호 찾기 =====` 부분 (`[메일]`이 아니라 **`[계정 찾기]`**로 찾기) | 아이디 찾기 · 비밀번호 찾기 메일 `findIdMail()` · `resetMail()` · `mailBox()` (화면 쪽은 [account.md](account.md)) |
 | `package.json` | `dependencies` 안 `"nodemailer"` | 메일 보내는 라이브러리 (`npm install`로 설치) |
 | `.gitignore` | `.env` 줄 | 메일 비밀번호 파일이 GitHub에 안 올라가게 막음 |
 | `.env` | 프로젝트 폴더 (GitHub에는 없음) | 팀 Gmail 주소 · 앱 비밀번호 (아래 '`.env` 파일' 참고) |
@@ -55,7 +55,7 @@
 
 ```
 회원가입 버튼
-  → server.js /api/signup : 입력 검사 → DB에 저장 → 로그인 상태로 → 화면에 "가입 완료" 답장
+  → api/account.js /api/signup : 입력 검사 → DB에 저장 → 로그인 상태로 → 화면에 "가입 완료" 답장
   → (답장 보낸 뒤에) notify()   : 🔔 환영 알림 저장
                     sendMail() : 축하 메일 보내기 (기다리지 않음)
 ```
@@ -68,7 +68,7 @@
 
 ## `.env` 파일 (메일 설정)
 
-프로젝트 폴더(server.js 옆)에 `.env`라는 이름으로 만듦:
+프로젝트 폴더(server.js 옆, `lib/` 폴더 말고 맨 바깥)에 `.env`라는 이름으로 만듦:
 ```
 MAIL_USER=팀Gmail주소
 MAIL_PASS=앱비밀번호16글자
@@ -87,7 +87,7 @@ MAIL_FROM_NAME=행아웃윗미
 
 ---
 
-## 함수 · 값 (server.js 맨 위 `[메일]`)
+## 함수 · 값 (lib/mail.js `[메일]`)
 
 ### `process.loadEnvFile(".env")`
 `.env` 파일을 읽어서 `process.env.MAIL_USER` 같은 값으로 넣음. 파일이 없으면 그냥 넘어감 (Node.js 20.12 이상에 있는 기능).
@@ -114,7 +114,7 @@ MAIL_FROM_NAME=행아웃윗미
 
 ---
 
-## 아이디 찾기 · 비밀번호 찾기 메일 (server.js `[계정 찾기]`)
+## 아이디 찾기 · 비밀번호 찾기 메일 (api/account.js `[계정 찾기]`)
 
 로그인 창의 [아이디 찾기] · [비밀번호 찾기]가 보내는 메일. 화면 쪽 설명은 [account.md](account.md)의 '아이디 · 비밀번호 찾기'.
 
@@ -129,7 +129,7 @@ MAIL_FROM_NAME=행아웃윗미
 
 ---
 
-## 회원가입 쪽 (server.js `/api/signup` 끝)
+## 회원가입 쪽 (api/account.js `/api/signup` 끝)
 
 ```js
 res.json({ ... });                       // 먼저 화면에 "가입 완료" 답장

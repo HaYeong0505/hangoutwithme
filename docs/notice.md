@@ -29,7 +29,7 @@
 | 파일 | 위치 | 내용 |
 |---|---|---|
 | `js/notice.js` | `annN` · `NEWB` · `annRead` · `hdDraw`의 📢 · `annBox`의 N · `nxNt` | 안 읽은 수 · N 표시 · 읽음 보내기 |
-| `server.js` | `GET /api/notices` · `POST /api/notices/:id/read` · 공지 쓰기 | 공지마다 `r`(읽었는지) · 읽음 저장 |
+| `api/notices.js` | `GET /api/notices` · `POST /api/notices/:id/read` · 공지 쓰기 | 공지마다 `r`(읽었는지) · 읽음 저장 |
 | `db/schema/05_admin.sql` | 맨 아래 `notice_reads` 표 | 누가 어떤 공지를 읽었는지 (공지가 지워지면 같이 지워짐) |
 
 | 예상 질문 | 대답 |
@@ -102,7 +102,7 @@ actions.js의 `act`가 **`nx`로 시작하는 이름**을 여기로 넘김.
 
 ---
 
-## 알림이 생기는 때 (server.js의 `notify()`)
+## 알림이 생기는 때 (`notify()`, lib/data.js)
 
 | 받는 사람 | 언제 | 누르면 |
 |---|---|---|
@@ -128,7 +128,7 @@ actions.js의 `act`가 **`nx`로 시작하는 이름**을 여기로 넘김.
 > **정지 · 차단된 사람은 로그인이 안 되니까 그동안은 알림을 못 봄.** 로그인할 때 뜨는 오류 문구에 사유 · 해제 날짜가 나오고, 풀린 뒤 들어오면 알림함에 "3일 동안 일시 정지했어요 (사유: …)"가 남아 있음.
 > 탈퇴 · 파기된 회원에게는 알림을 안 만듦. 관리자가 공모전을 지워서 모집글이 같이 지워질 때도 팀장 · 팀원 · 지원자 · 초대받은 사람에게 알림이 감 ([contest-manage.md](contest-manage.md)). 한 사람당 최근 100개만 보관.
 
-**새 알림을 추가하려면:** server.js에서 그 일이 일어나는 API 안에 한 줄
+**새 알림을 추가하려면:** 그 일이 일어나는 `api/*.js`의 API 안에 한 줄 (`notify`는 `require("../lib/data")`에서 가져옴)
 ```js
 notify(받는사람ID, tn(모집글) + " 팀에 …했어요.", "#mypage");
 ```

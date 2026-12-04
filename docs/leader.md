@@ -9,7 +9,7 @@
 | 파일 | 위치 | 내용 |
 |---|---|---|
 | `js/leader.js` | 파일 전체 | "팀장 OOO ›" 버튼 `ldName()` · 프로필 창 `ldBox()` · 버튼 동작 `ldAct()` |
-| `server.js` | `// [팀장 프로필]` (Ctrl+F → **`[팀장 프로필]`**) | `GET /api/posts/:id/leader` · `GET /api/posts/:id/leader/photo` |
+| `api/posts.js` | `// [팀장 프로필]` (Ctrl+F → **`[팀장 프로필]`**) | `GET /api/posts/:id/leader` · `GET /api/posts/:id/leader/photo` |
 | `js/page-board.js` | `pPost()` 팀 이름 아래 "팀원 2/4명" 앞 | `ldName(t)` 한 줄 (게시판 담당 파일, `[팀장 프로필]` 주석) |
 
 ---
@@ -58,7 +58,7 @@ actions.js의 `act`가 **`ld`로 시작하는 이름**을 여기로 넘김.
 
 ---
 
-## 서버 (server.js `[팀장 프로필]`)
+## 서버 (api/posts.js `[팀장 프로필]`)
 
 | 요청 | 누가 | 하는 일 |
 |---|---|---|

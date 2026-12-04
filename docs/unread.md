@@ -1,6 +1,6 @@
 # 🔴 팀채팅 안 읽은 사람 수 (카톡의 '1'처럼)
 
-**담당:** 마이페이지 · 팀채팅 (따로 파일 없이 server.js · page-team.js · actions.js에 몇 줄씩)
+**담당:** 마이페이지 · 팀채팅 (따로 파일 없이 api/teams.js · page-team.js · actions.js에 몇 줄씩)
 
 [← 목차](README.md)
 
@@ -11,7 +11,7 @@
 | 파일 | 위치 | 내용 |
 |---|---|---|
 | `db/schema/04_team.sql` | 맨 아래 `team_read` 표 | 누가 어느 팀에서 몇 번 메시지까지 읽었는지 |
-| `server.js` | 팀채팅 `app.get("/api/teams/:pid", …)` 안 `[안 읽은 채팅]` 줄들 | `?seen=1`이면 읽음 저장 · 메시지마다 안 읽은 사람 수 `ur` |
+| `api/teams.js` | 팀채팅 `router.get("/api/teams/:pid", …)` 안 `[안 읽은 채팅]` 줄들 | `?seen=1`이면 읽음 저장 · 메시지마다 안 읽은 사람 수 `ur` |
 | `js/actions.js` | `loadRoom()` 안 `[안 읽은 채팅]` | 채팅 탭을 보고 있을 때만 `?seen=1` 붙여서 불러오기 |
 | `js/page-team.js` | `pTeam()` 채팅 탭 말풍선 아래 시각 앞 | 빨간 숫자 `m.ur` (팀채팅 담당 파일) |
 
@@ -49,7 +49,7 @@
 ```
 채팅 탭을 보고 있음 (3초마다)
   → actions.js loadRoom : GET /api/teams/팀번호?seen=1
-  → server.js : ① 나는 지금 마지막 메시지까지 읽음 (team_read 저장)
+  → api/teams.js : ① 나는 지금 마지막 메시지까지 읽음 (team_read 저장)
                 ② 팀원마다 어디까지 읽었는지 보고, 메시지마다 안 읽은 사람 수(ur) 계산
   → page-team.js : ur이 1 이상이면 시각 앞에 빨간 숫자
 ```
@@ -58,7 +58,7 @@
 
 ---
 
-## 서버 (server.js)
+## 서버 (api/teams.js)
 
 | 요청 | 바뀐 점 |
 |---|---|
