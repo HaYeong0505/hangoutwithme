@@ -3,7 +3,7 @@
 const express = require("express");
 const { now, str, isDate, isUrl, textList } = require("../lib/util");
 const { db, POST_SQL, GONE, deletePost, postPeople, arr, notify, tn } = require("../lib/data");
-const { requireUser, requireAdmin } = require("../lib/auth");
+const { requireUser, requireAdmin } = require("../middleware/auth");
 const router = express.Router();
 
 // ===== [공모전 관리] 주요공모전 목록 · 관리자 등록 · 회원 등록 요청 =====

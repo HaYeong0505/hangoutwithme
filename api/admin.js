@@ -4,7 +4,7 @@ const express = require("express");
 const { DORMANT_DAYS, PURGE_DAYS, SUSPEND_DAYS, REPORT_REASONS } = require("../lib/config");
 const { now, daysLater } = require("../lib/util");
 const { db, findUser, POST_SQL, findPost, purgeUser, sweep, withdraw, postOut, notify, tn, chatState } = require("../lib/data");
-const { requireAdmin } = require("../lib/auth");
+const { requireAdmin } = require("../middleware/auth");
 const router = express.Router();
 
 // ===== 관리자: 회원 =====

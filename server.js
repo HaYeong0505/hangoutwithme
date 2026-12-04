@@ -4,7 +4,8 @@
 //
 // 폴더 구성 (설명: docs/server.md)
 //   server.js  이 파일. 설정을 불러오고, 웹 서버를 만들고, api/ 파일들을 연결한 뒤 서버를 켬
-//   lib/       여러 API가 같이 쓰는 코드 (설정 · 도우미 · 메일 · DB 도우미 · 세션 · 로그인 확인 · 시작 작업)
+//   lib/       여러 API가 같이 쓰는 코드 (설정 · 도우미 · 메일 · DB 도우미 · 시작 작업)
+//   middleware/ 요청이 API에 닿기 전에 거치는 문지기 (세션 · 로그인 확인 · 파일 받기 · 화면 파일 공개)
 //   api/       기능별 API (/api/... 주소). 파일 하나 = 기능 하나
 //   db/        DB 열기 · 표 정의(schema) · 공모전 목록(seed)
 //
@@ -16,34 +17,20 @@
 //
 // 쓰는 라이브러리: express 웹 서버 · express-session 로그인 유지 · bcrypt 비밀번호 암호화 · better-sqlite3 DB · nodemailer 메일
 const express = require("express");
-const session = require("express-session");
 
 // 불러오는 순서가 중요: 설정(.env) → 메일 → DB → 시작 작업
 require("./lib/config");   // .env 읽기 · 업로드 폴더 만들기
 require("./lib/mail");     // [메일] 켜짐/꺼짐 표시
 require("./lib/data");     // DB 열기 (db/index.js) · 공모전 목록 추가
 require("./lib/startup");  // 관리자 계정 자동 생성 · 계정 상태 정리 (1시간마다)
-const { SqliteStore, SESSION_SECRET, SESSION_DAYS } = require("./lib/session");
+const { sessionMiddleware } = require("./middleware/session");
 
 // ===== 웹 서버 만들기 =====
-// express.json() = 화면이 보낸 JSON을 req.body로 읽게 해 줌 / session = 로그인 상태를 쿠키로 기억
+// 모든 요청이 위에서부터 차례로 거치는 미들웨어 (순서 중요)
 const app = express();
-app.use(express.json());
-app.use(session({
-  store: new SqliteStore(),
-  secret: SESSION_SECRET,
-  resave: false,
-  saveUninitialized: false,
-  rolling: true, // 이용할 때마다 유지 기간이 다시 늘어남
-  cookie: { httpOnly: true, sameSite: "lax", maxAge: SESSION_DAYS * 864e5 },
-}));
-// 화면에 필요한 파일만 공개 (data.db, server.js 같은 파일이 인터넷에 노출되지 않도록)
-// no-cache: 브라우저가 오래된 js를 쓰지 않고 항상 최신 파일을 확인
-const noCache = { setHeaders: res => res.set("Cache-Control", "no-cache") };
-app.use("/css", express.static(__dirname + "/css", noCache));
-app.use("/js", express.static(__dirname + "/js", noCache));
-app.get("/logo.png", (req, res) => res.sendFile(__dirname + "/logo.png"));
-app.get("/", (req, res) => res.set("Cache-Control", "no-cache").sendFile(__dirname + "/index.html"));
+app.use(express.json());                  // 화면이 보낸 JSON을 req.body로 읽게 해 줌
+app.use(sessionMiddleware);               // 로그인 상태를 쿠키로 기억 (middleware/session.js)
+app.use(require("./middleware/public"));  // 화면 파일(index.html · css · js · logo)만 공개 (middleware/public.js)
 
 // ===== API 연결 =====
 // 기능별 파일(api/*.js)의 주소들을 이 서버에 붙임

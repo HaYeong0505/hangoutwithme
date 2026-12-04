@@ -2,7 +2,7 @@
 const express = require("express");
 const { now, ymd, str } = require("../lib/util");
 const { db, findUser, POST_SQL, findPost, memOf, GONE, notify, tn } = require("../lib/data");
-const { requireUser } = require("../lib/auth");
+const { requireUser } = require("../middleware/auth");
 const router = express.Router();
 
 // ===== 마이페이지: 완료된 프로젝트 · 후기 =====

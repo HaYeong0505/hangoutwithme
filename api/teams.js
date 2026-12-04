@@ -7,7 +7,8 @@ const crypto = require("crypto");
 const { UPLOAD_DIR, MAX_UPLOAD_MB, FILE_TYPES } = require("../lib/config");
 const { now, fmt, str, isDate, isUrl } = require("../lib/util");
 const { db, findUser, findPost, memOf, inTeam, notify, tn, chatState, chatUntil } = require("../lib/data");
-const { requireUser, isMember, requireMember, deny } = require("../lib/auth");
+const { requireUser, isMember, requireMember, deny } = require("../middleware/auth");
+const { rawFile, uploadError } = require("../middleware/upload");
 const router = express.Router();
 
 // ===== 팀채팅 =====
@@ -65,7 +66,7 @@ router.get("/api/teams/:pid", requireMember, (req, res) => {
 });
 
 // 파일 올리기: 본문에 파일 내용을 그대로 보내고, 파일 이름은 ?name= 으로 보냄
-router.post("/api/teams/:pid/upload", requireMember, express.raw({ type: () => true, limit: MAX_UPLOAD_MB + "mb" }), (req, res) => {
+router.post("/api/teams/:pid/upload", requireMember, rawFile(MAX_UPLOAD_MB), (req, res) => {
   const name = str(req.query.name, 200), mime = FILE_TYPES[path.extname(name).toLowerCase()];
   if (!name || !mime) return res.status(400).json({ error: "pdf, jpg, png, mp4 파일만 올릴 수 있어요." });
   if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: "빈 파일은 올릴 수 없어요." });
@@ -75,8 +76,7 @@ router.post("/api/teams/:pid/upload", requireMember, express.raw({ type: () => t
   res.json({ fid: id, fn: name, fk: fileKind(mime) });
 });
 // 업로드 크기 초과 등 오류를 JSON으로 알려 줌
-router.use("/api/teams/:pid/upload", (err, req, res, next) =>
-  res.status(err.type === "entity.too.large" ? 413 : 400).json({ error: err.type === "entity.too.large" ? `파일은 ${MAX_UPLOAD_MB}MB까지 올릴 수 있어요.` : "파일을 올리지 못했어요." }));
+router.use("/api/teams/:pid/upload", uploadError("파일", MAX_UPLOAD_MB)); // 너무 크면 "파일은 50MB까지 올릴 수 있어요."
 // 파일 열기/내려받기: 그 팀의 팀원만
 router.get("/api/files/:fid", requireUser, (req, res) => {
   const f = db.prepare("SELECT * FROM files WHERE id=?").get(String(req.params.fid)), p = f && findPost(f.pid);

@@ -5,7 +5,7 @@ const path = require("path");
 const { UPLOAD_DIR } = require("../lib/config");
 const { now, str } = require("../lib/util");
 const { db, POST_SQL, findPost, inTeam, addMember, slotsOf, needOf, openRole, GONE, profOf, ratingOf, notify, tn } = require("../lib/data");
-const { viewer, requireUser, requireMember, deny } = require("../lib/auth");
+const { viewer, requireUser, requireMember, deny } = require("../middleware/auth");
 const router = express.Router();
 
 // ===== [초대] 회원 고유 링크 · 팀 초대 =====

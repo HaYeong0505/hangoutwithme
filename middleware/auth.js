@@ -1,6 +1,8 @@
-// ===== 로그인 · 권한 확인 (미들웨어) =====
+// ===== [미들웨어] 로그인 · 권한 확인 =====
+// API 주소 뒤에 붙여서 쓰는 문지기. 통과하면 next()로 다음(API 본문)으로 넘기고, 아니면 여기서 막음
 // requireUser 로그인한 사람만 · requireAdmin 관리자만 · requireMember 그 팀 팀원만
-const { db, findUser, findPost, inTeam } = require("./data");
+// 예: router.post("/api/posts", requireUser, (req, res) => { ... })
+const { db, findUser, findPost, inTeam } = require("../lib/data");
 
 // ===== 이 PC에서 직접 접속했는지 확인 =====
 // 터널(cloudflared)도 내 PC의 localhost로 요청을 넘겨주기 때문에 IP만으로는 구분이 안 됨.

@@ -6,7 +6,7 @@ const path = require("path");
 const { UPLOAD_DIR } = require("../lib/config");
 const { now, ymd } = require("../lib/util");
 const { db, findUser, POST_SQL, findPost, addMember, setSlots, VISIBLE, postOut, deletePost, postPeople, profOf, ratingOf, notify, tn } = require("../lib/data");
-const { viewer, requireUser } = require("../lib/auth");
+const { viewer, requireUser } = require("../middleware/auth");
 const router = express.Router();
 
 // ===== 모집글 =====

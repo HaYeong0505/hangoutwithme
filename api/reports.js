@@ -4,7 +4,7 @@ const express = require("express");
 const { REPORT_REASONS } = require("../lib/config");
 const { now } = require("../lib/util");
 const { db, findUser, findPost } = require("../lib/data");
-const { requireUser } = require("../lib/auth");
+const { requireUser } = require("../middleware/auth");
 const router = express.Router();
 
 // ===== 신고 =====

@@ -10,7 +10,7 @@
 ## 전체 구조 한눈에
 
 ```
-브라우저 (화면)                                  서버 (server.js + lib/ + api/)
+브라우저 (화면)                                  서버 (server.js + lib/ + middleware/ + api/)
 ──────────────────────                          ──────────────────────
 index.html  뼈대만 있음                          Express 웹 서버
   └ js 파일들이 #app 안을 채움                    └ /api/... 요청에 답함

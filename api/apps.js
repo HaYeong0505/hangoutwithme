@@ -3,7 +3,7 @@
 const express = require("express");
 const { now } = require("../lib/util");
 const { db, POST_SQL, findPost, findApp, inTeam, addMember, needOf, openRole, VISIBLE, EMPTY_PROF, profOf, ratingOf, notify, tn } = require("../lib/data");
-const { requireUser } = require("../lib/auth");
+const { requireUser } = require("../middleware/auth");
 const router = express.Router();
 
 // ===== 지원(매칭) =====

@@ -3,7 +3,7 @@
 const express = require("express");
 const { now, str } = require("../lib/util");
 const { db } = require("../lib/data");
-const { viewer, requireUser, requireAdmin } = require("../lib/auth");
+const { viewer, requireUser, requireAdmin } = require("../middleware/auth");
 const router = express.Router();
 
 // 공지 목록: 누구나 (로그인 안 해도). 고정 먼저, 그다음 최신 순 50개. ed = 고친 시각 (안 고쳤으면 "")

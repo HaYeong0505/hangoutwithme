@@ -8,7 +8,7 @@ const { PURGE_DAYS } = require("../lib/config");
 const { now, fmt, str } = require("../lib/util");
 const { mailer, sendMail, escHtml, welcomeMail } = require("../lib/mail");
 const { db, newCode, findUser, pub, sweep, withdraw, notify } = require("../lib/data");
-const { adminBlocked, viewer, requireUser } = require("../lib/auth");
+const { adminBlocked, viewer, requireUser } = require("../middleware/auth");
 const router = express.Router();
 
 // ===== 회원 =====

@@ -1,4 +1,4 @@
-# 서버 — server.js · lib/ · api/ (API · DB)
+# 서버 — server.js · lib/ · middleware/ · api/ (API · DB)
 
 **담당:** API 담당. 고치기 전에 단톡방에 말하기. 고친 뒤엔 `Ctrl + C` → `npm start`로 다시 켜야 반영됨.
 
@@ -12,14 +12,16 @@
 
 | 파일 | 내용 |
 |---|---|
-| `server.js` | 시작점. `lib/` 불러오기 → 웹 서버 만들기(JSON · 세션 · 화면 파일 공개) → `api/` 연결 → 서버 켜기 |
+| `server.js` | 시작점. `lib/` 불러오기 → 웹 서버 만들기(JSON 읽기 · 세션 · 화면 파일 공개 미들웨어 붙이기) → `api/` 연결 → 서버 켜기 |
 | `lib/config.js` | `.env` 읽기 · 업로드 폴더(`UPLOAD_DIR`) · 정책 값(`DORMANT_DAYS` · `PURGE_DAYS` · `SUSPEND_DAYS` · `REPORT_REASONS`) |
 | `lib/util.js` | DB를 안 쓰는 작은 도우미: `now` · `daysAgo` · `daysLater` · `fmt` · `ymd` · `str` · `isDate` · `isUrl` · `textList` |
 | `lib/mail.js` | 메일 보내기 `sendMail` · 가입 축하 메일 ([mail.md](mail.md)) |
 | `lib/data.js` | 여러 API가 같이 쓰는 DB 함수: `findUser` · `findPost` · `memOf` · `postOut` · `notify` · `sweep` · `chatState` … (아래 '주요 함수') |
-| `lib/session.js` | 세션 비밀 키 · 세션을 `sessions` 표에 저장하는 `SqliteStore` |
-| `lib/auth.js` | 문지기: `requireUser` · `requireAdmin` · `requireMember` · `viewer` · `isLocal` |
 | `lib/startup.js` | 서버 켤 때 한 번: 관리자 계정 자동 생성 · 고유 링크 코드 채우기 · 1시간마다 `sweep()` |
+| `middleware/session.js` | [미들웨어] 로그인 상태를 쿠키로 기억 `sessionMiddleware` · 세션 비밀 키 · 세션을 `sessions` 표에 저장하는 `SqliteStore` |
+| `middleware/auth.js` | [미들웨어] 문지기: `requireUser` · `requireAdmin` · `requireMember` (+ `viewer` · `isLocal` · `deny`) |
+| `middleware/upload.js` | [미들웨어] 파일 받기 `rawFile(MB)` · 너무 크면 알려 주는 `uploadError(이름, MB)` (프로필 사진 · 팀채팅 파일) |
+| `middleware/public.js` | [미들웨어] 화면 파일만 공개: `index.html` · `css/` · `js/` · `logo.png` |
 | `api/account.js` | 회원: 가입 · 로그인 · 로그아웃 · 탈퇴 · 내 정보 수정 · 비밀번호 변경 · 아이디/비밀번호 찾기 |
 | `api/posts.js` | 모집글: 목록 · 작성 · 수정 · 삭제 · 마감 · 찜 · 팀장 프로필 |
 | `api/apps.js` | 지원: 지원 · 취소 · 내 지원 · 받은 신청서 · 합격/불합격 · 결과 확인 · 불참여 |
@@ -36,6 +38,7 @@
 - **어떤 API가 어디 있는지 모르겠으면** VS Code에서 `Ctrl + Shift + F` → 주소(예: `/api/posts/:id/apply`)로 찾기
 - `api/` 파일은 `const { … } = require("../lib/…")`로 필요한 함수만 가져다 씀. 새 함수를 여러 API에서 같이 쓰려면 `lib/data.js`(DB 씀)나 `lib/util.js`(DB 안 씀)에 만들고 `module.exports`에 이름 추가
 - 새 기능 파일(`api/새파일.js`)을 만들면 `server.js`의 "API 연결"에 `app.use(require("./api/새파일"));` 한 줄 추가
+- **미들웨어** = 요청이 API 본문에 닿기 전에 거치는 함수. 모든 요청에 붙이는 것(JSON 읽기 · 세션 · 화면 파일)은 `server.js`의 `app.use(...)`에서 **위에서부터 순서대로**, 특정 API에만 붙이는 것(`requireUser`, `rawFile` 등)은 그 API 주소 뒤에 씀
 
 ---
 
@@ -58,7 +61,7 @@ router.post("/api/posts/:id/apply", requireUser, (req, res) => {   // api/apps.j
 | `put` | 고치기 (통째로 바꾸기) |
 | `delete` | 지우기 |
 
-| 문지기 | 통과 조건 |
+| 문지기 (`middleware/auth.js`) | 통과 조건 |
 |---|---|
 | (없음) | 누구나 |
 | `requireUser` | 로그인 + 계정 정상. 통과하면 `req.user`에 회원 정보 |
@@ -119,7 +122,7 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 
 ## 주요 함수
 
-> 어디 있나: `notify` · `findUser` · `findPost` · `memOf` · `postOut` · `profOf` · `ratingOf` · `chatState` · `sweep` 등 여러 API가 같이 쓰는 것은 `lib/data.js`, `isLocal` · `isMember`는 `lib/auth.js`, `ymd` · `str` · `isDate` · `isUrl` · `textList`는 `lib/util.js`. 한 기능만 쓰는 것(`readPostBody` · `photoExt` · `canReceive` · `codeOf` · `readContest` · `noticeOut` 등)은 그 기능의 `api/*.js` 안에 있음
+> 어디 있나: `notify` · `findUser` · `findPost` · `memOf` · `postOut` · `profOf` · `ratingOf` · `chatState` · `sweep` 등 여러 API가 같이 쓰는 것은 `lib/data.js`, `isLocal` · `isMember`는 `middleware/auth.js`, `ymd` · `str` · `isDate` · `isUrl` · `textList`는 `lib/util.js`. 한 기능만 쓰는 것(`readPostBody` · `photoExt` · `canReceive` · `codeOf` · `readContest` · `noticeOut` 등)은 그 기능의 `api/*.js` 안에 있음
 
 | 함수 | 하는 일 |
 |---|---|
@@ -274,6 +277,6 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 - [계정 찾기] 아이디 · 비밀번호 찾기는 **결과를 가입한 이메일로만** 보내고, 화면 답은 아이디 · 이메일이 맞든 틀리든 같음. 인증 코드는 서버 메모리에 해시로만(10분, 5번 틀리면 삭제), 같은 요청은 1분에 1번
 - **관리자는 localhost에서만** 로그인됨 (`isLocal`, `adminBlocked`). 터널로 들어오면 일반 오류로 거절
 - 세션 비밀 키는 코드에 없음. 처음 실행 때 만들어서 data.db에 보관 → **data.db는 절대 GitHub에 올리면 안 됨**
-- 공개하는 파일은 `index.html`, `css/`, `js/`, `logo.png`만. data.db · server.js · lib/ · api/는 주소로 못 엶
+- 공개하는 파일은 `index.html`, `css/`, `js/`, `logo.png`만. data.db · server.js · lib/ · middleware/ · api/는 주소로 못 엶 (`middleware/public.js`)
 - 업로드 파일은 확장자로 형식을 정하고, 팀원만 열 수 있음
 - 프로필 사진은 **파일 내용**으로 png/jpg인지 확인(`photoExt`)하고, 본인과 지원받은 팀장만 열 수 있음. 응답은 `no-cache`라 다른 계정으로 바꿔 로그인하면 브라우저도 다시 확인함

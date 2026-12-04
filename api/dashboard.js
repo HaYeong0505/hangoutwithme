@@ -2,7 +2,7 @@
 const express = require("express");
 const { now, daysLater, ymd } = require("../lib/util");
 const { db, POST_SQL } = require("../lib/data");
-const { requireUser } = require("../lib/auth");
+const { requireUser } = require("../middleware/auth");
 const router = express.Router();
 
 // ===== [대시보드] 마이페이지 대시보드 데이터 =====

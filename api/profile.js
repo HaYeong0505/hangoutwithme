@@ -7,7 +7,8 @@ const crypto = require("crypto");
 const { UPLOAD_DIR } = require("../lib/config");
 const { now, textList } = require("../lib/util");
 const { db, profOf } = require("../lib/data");
-const { requireUser } = require("../lib/auth");
+const { requireUser } = require("../middleware/auth");
+const { rawFile, uploadError } = require("../middleware/upload");
 const router = express.Router();
 
 // 내 프로필 불러오기
@@ -32,7 +33,7 @@ const PHOTO_MB = 5;
 const photoExt = b => b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? ".png"
   : b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? ".jpg" : "";
 // 사진 올리기: 본문에 파일 내용을 그대로 보냄. 예전 사진 파일은 지움
-router.post("/api/me/photo", requireUser, express.raw({ type: () => true, limit: PHOTO_MB + "mb" }), (req, res) => {
+router.post("/api/me/photo", requireUser, rawFile(PHOTO_MB), (req, res) => {
   const b = req.body;
   if (!Buffer.isBuffer(b) || !b.length) return res.status(400).json({ error: "빈 파일은 올릴 수 없어요." });
   const ext = photoExt(b);
@@ -45,8 +46,7 @@ router.post("/api/me/photo", requireUser, express.raw({ type: () => true, limit:
   if (old && old.photo) fs.rm(path.join(UPLOAD_DIR, old.photo), { force: true }, () => {});
   res.json({ ok: true });
 });
-router.use("/api/me/photo", (err, req, res, next) =>
-  res.status(err.type === "entity.too.large" ? 413 : 400).json({ error: err.type === "entity.too.large" ? `사진은 ${PHOTO_MB}MB까지 올릴 수 있어요.` : "사진을 올리지 못했어요." }));
+router.use("/api/me/photo", uploadError("사진", PHOTO_MB)); // 너무 크면 "사진은 5MB까지 올릴 수 있어요."
 // 사진 지우기
 router.delete("/api/me/photo", requireUser, (req, res) => {
   const p = db.prepare("SELECT photo FROM profiles WHERE uid=?").get(req.user.id);
