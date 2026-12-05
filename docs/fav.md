@@ -9,7 +9,7 @@
 | 파일 | 위치 | 내용 |
 |---|---|---|
 | `js/fav.js` | 파일 전체 | 별 버튼 `favBtn()` · 모아 보기 버튼 `favTab()` · 거르기 `favOk()` · 찜 켜기/끄기 `fvAct()` · 불러오기 `loadFav()` |
-| `api/posts.js` | `// [찜] 관심 모집글` (Ctrl+F → **`[찜]`**) | `GET /api/my/favs` · `POST /api/posts/:id/fav` |
+| `api/favs.js` | 파일 전체 | `GET /api/my/favs` · `POST /api/posts/:id/fav` |
 | `db/schema/03_board.sql` | 맨 아래 `bookmarks` 표 | 누가 어떤 모집글을 찜했는지 |
 | `js/page-board.js` | `teamCard()` 공모전 이름 옆 · `pPost()` 제목 옆 · `pBoard()` 탭 줄 · 거르는 줄 · 빈 목록 글자 | `favBtn` · `favTab` · `favOk` · `FV_ONLY` (게시판 담당 파일, `[찜]` 주석) |
 
@@ -76,7 +76,7 @@ actions.js의 `act`가 **`fv`로 시작하는 이름**을 여기로 넘김.
 
 ---
 
-## 서버 (api/posts.js `[찜]`)
+## 서버 (api/favs.js)
 
 | 요청 | 하는 일 | 오류 |
 |---|---|---|

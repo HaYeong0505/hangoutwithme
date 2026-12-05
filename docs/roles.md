@@ -66,7 +66,7 @@ actions.js의 `act`가 **`rs`로 시작하는 이름**을 여기로 넘김.
 
 ---
 
-## 서버 (api/posts.js · lib/data.js)
+## 서버 (api/posts.js · lib/posts.js)
 
 | | |
 |---|---|

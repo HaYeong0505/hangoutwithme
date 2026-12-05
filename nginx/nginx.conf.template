@@ -1,0 +1,61 @@
+# ===== 행아웃윗미 Nginx 설정 (리버스 프록시) =====
+# 이 파일은 틀(template). npm run nginx:start 가 {{ROOT}}를 이 PC의 프로젝트 폴더로 바꿔서
+# C:\nginx\conf\hangoutwithme.conf 로 만든 뒤 Nginx를 켬. (직접 고칠 때는 이 틀을 고치기)
+#
+# 흐름: 브라우저 / Cloudflare 터널 → Nginx(80번) ─┬─ css · js · logo.png : Nginx가 프로젝트 폴더에서 바로 보냄
+#                                                 └─ 나머지(화면 index.html, /api/...) : Node 서버(3000번)로 넘김
+#
+# 보안
+# - 이 PC 안에서만 접속받음(127.0.0.1:80). 같은 와이파이의 다른 컴퓨터는 못 들어옴. 밖에서는 터널로만
+# - Node에 X-Forwarded-For를 붙여 보냄 → Node는 "Nginx를 거친 요청 = 밖에서 온 요청"으로 보고 관리자 로그인을 막음
+#   (관리자는 Nginx를 거치지 않고 http://localhost:3000 으로 직접 접속)
+# - 공개하는 파일은 css/ · js/ · logo.png 뿐. .env · server.js · db/ 같은 파일은 Node가 404로 막음
+
+worker_processes  1;
+error_log  logs/hangoutwithme-error.log;
+pid        logs/hangoutwithme.pid;
+
+events {
+    worker_connections  1024;
+}
+
+http {
+    include       mime.types;
+    default_type  application/octet-stream;
+    sendfile      on;
+    keepalive_timeout  65;
+    server_tokens off;                       # 오류 화면에 Nginx 버전을 안 보여 줌
+    access_log    logs/hangoutwithme-access.log;
+
+    # 업로드 크기: Node가 팀 파일 50MB · 사진 5MB를 검사하니, Nginx는 그보다 조금 넉넉하게
+    # (Nginx 기본값은 1MB라 그대로 두면 사진 업로드가 Nginx에서 먼저 막힘)
+    client_max_body_size 60m;
+
+    upstream node_app {
+        server 127.0.0.1:3000;               # Node 서버 (npm start)
+        keepalive 16;
+    }
+
+    server {
+        listen       127.0.0.1:80;
+        server_name  _;
+
+        # 화면 파일: Nginx가 직접 보냄 (Node는 API에만 집중). no-cache = 브라우저가 항상 최신 파일인지 확인
+        root {{ROOT}};
+        location /css/ { add_header Cache-Control "no-cache"; try_files $uri =404; }
+        location /js/  { add_header Cache-Control "no-cache"; try_files $uri =404; }
+        location = /logo.png { try_files $uri =404; }
+
+        # 나머지는 전부 Node로 (index.html · /api/... · 업로드 · 사진)
+        location / {
+            proxy_pass http://node_app;
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+            proxy_set_header Host $host;                                   # 주소창의 주소 그대로 (터널이면 xxx.trycloudflare.com)
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;   # 접속한 사람의 IP (Node가 "밖에서 온 요청"으로 봄)
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_request_buffering off;                                   # 큰 파일을 Nginx에 다 받기 전에 Node로 흘려보냄
+        }
+    }
+}

@@ -8,36 +8,64 @@
 
 ## 파일 구성
 
-예전에는 `server.js` 한 파일(약 1,500줄)에 다 있었는데, **기능별 파일로 나눔.** 코드 내용은 그대로 옮김.
+예전에는 `server.js` 한 파일(약 1,500줄)에 다 있었는데, **기능 하나 = 파일 하나**로 나눔. 코드 내용은 그대로 옮김.
 
+**시작 · 공통 (`server.js`, `lib/`)**
 | 파일 | 내용 |
 |---|---|
-| `server.js` | 시작점. `lib/` 불러오기 → 웹 서버 만들기(JSON 읽기 · 세션 · 화면 파일 공개 미들웨어 붙이기) → `api/` 연결 → 서버 켜기 |
+| `server.js` | 시작점. DB 준비 → 웹 서버 만들기(JSON 읽기 · 세션 · 화면 파일 미들웨어) → `api/` 연결 → 오류 처리 → 서버 켜기 |
 | `lib/config.js` | `.env` 읽기 · 업로드 폴더(`UPLOAD_DIR`) · 정책 값(`DORMANT_DAYS` · `PURGE_DAYS` · `SUSPEND_DAYS` · `REPORT_REASONS`) |
-| `lib/util.js` | DB를 안 쓰는 작은 도우미: `now` · `daysAgo` · `daysLater` · `fmt` · `ymd` · `str` · `isDate` · `isUrl` · `textList` |
+| `lib/util.js` | 어디서나 쓰는 작은 도우미 (DB 안 씀): `now` · `daysAgo` · `daysLater` · `fmt` · `ymd` · `str` · `isDate` · `isUrl` · `textList` · `arr` |
 | `lib/mail.js` | 메일 보내기 `sendMail` · 가입 축하 메일 ([mail.md](mail.md)) |
-| `lib/data.js` | 여러 API가 같이 쓰는 DB 함수: `findUser` · `findPost` · `memOf` · `postOut` · `notify` · `sweep` · `chatState` … (아래 '주요 함수') |
 | `lib/startup.js` | 서버 켤 때 한 번: 관리자 계정 자동 생성 · 고유 링크 코드 채우기 · 1시간마다 `sweep()` |
-| `middleware/session.js` | [미들웨어] 로그인 상태를 쿠키로 기억 `createSessionMiddleware()` · 세션 비밀 키 · 세션을 `sessions` 표에 저장하는 `DbStore` |
-| `middleware/auth.js` | [미들웨어] 문지기: `requireUser` · `requireAdmin` · `requireMember` (+ `viewer` · `isLocal` · `deny`) |
-| `middleware/upload.js` | [미들웨어] 파일 받기 `rawFile(MB)` · 너무 크면 알려 주는 `uploadError(이름, MB)` (프로필 사진 · 팀채팅 파일) |
-| `middleware/public.js` | [미들웨어] 화면 파일만 공개: `index.html` · `css/` · `js/` · `logo.png` |
-| `middleware/error.js` | [미들웨어] 처리 못 한 오류를 JSON으로 안내 (중복 요청은 409, 그 밖은 500). 자세한 내용은 서버 창에만 |
-| `api/account.js` | 회원: 가입 · 로그인 · 로그아웃 · 탈퇴 · 내 정보 수정 · 비밀번호 변경 · 아이디/비밀번호 찾기 |
-| `api/posts.js` | 모집글: 목록 · 작성 · 수정 · 삭제 · 마감 · 찜 · 팀장 프로필 |
-| `api/apps.js` | 지원: 지원 · 취소 · 내 지원 · 받은 신청서 · 합격/불합격 · 결과 확인 · 불참여 |
-| `api/profile.js` | 마이페이지 프로필 · 프로필 사진 |
+| `lib/users.js` | 회원: `findUser` · `pub` · `newCode` · `withdraw`(탈퇴) · `purgeUser`(파기) · `sweep`(상태 정리) · `GONE` |
+| `lib/posts.js` | 모집글: `POST_SQL` · `findPost` · `VISIBLE` · `postOut` · `deletePost` · `postPeople` + 모집 직무 `slotsOf` · `needOf` · `openRole` · `setSlots` |
+| `lib/team.js` | 팀원: `memOf` · `teamSize` · `inTeam` · `addMember` + 이 팀 채팅 상태 `chatState` · `chatUntil` |
+| `lib/apps.js` | 지원서: `findApp` · `appCounts`(상태별 개수) |
+| `lib/profile.js` | 프로필 · 별점: `EMPTY_PROF` · `profOf` · `ratingOf` |
+| `lib/notify.js` | 🔔 알림 만들기 `notify` · 팀 이름 `tn` |
+| `lib/account-rules.js` | [가입 검사] `ID_RE` · `PW_MIN`/`PW_MAX` · `pwOk` · `isEmail` · `emailTaken` |
+| `lib/links.js` | [초대] 고유 링크 코드: `codeOf` · `byCode` · `linkable` |
+| `lib/team-room.js` | 팀채팅 공통: 권한(`canEditNotice` · `canDelLib` · `NEED_EDITOR`) · 파일(`fileKind` · `removeFile` · `teamFile`) |
+
+**미들웨어 (`middleware/`)**
+| 파일 | 내용 |
+|---|---|
+| `middleware/session.js` | 로그인 상태를 쿠키로 기억 `createSessionMiddleware()` · 세션 비밀 키 · 세션을 `sessions` 표에 저장하는 `DbStore` |
+| `middleware/auth.js` | 문지기: `requireUser` · `requireAdmin` · `requireMember` (+ `viewer` · `isLocal` · `deny`) |
+| `middleware/upload.js` | 파일 받기 `rawFile(MB)` · 너무 크면 알려 주는 `uploadError(이름, MB)` |
+| `middleware/public.js` | 화면 파일만 공개: `index.html` · `css/` · `js/` · `logo.png` |
+| `middleware/error.js` | 처리 못 한 오류를 JSON으로 안내 (중복 요청은 409, 그 밖은 500). 자세한 내용은 서버 창에만 |
+
+**API (`api/`, 파일 하나 = 기능 하나)**
+| 파일 | 내용 |
+|---|---|
+| `api/auth.js` | 회원가입 · 로그인 · 로그아웃 · 지금 로그인한 사람(`/api/me`) · 탈퇴 |
+| `api/account.js` | [내 계정] 내 정보 수정 · 비밀번호 변경 |
+| `api/find-account.js` | [계정 찾기] 아이디 찾기 · 비밀번호 찾기 (메일 인증 코드) |
+| `api/profile.js` | 마이페이지 프로필 (소속 · 수상 · 경력 · 포폴) |
+| `api/photo.js` | 프로필 사진 올리기 · 지우기 · 보기 |
+| `api/posts.js` | 모집글 목록 · 작성 · 수정 · 삭제 · 마감/다시 열기 |
+| `api/favs.js` | [찜] 내 찜 목록 · 찜 켜기/끄기 |
+| `api/leader.js` | [팀장 프로필] 모집글 상세의 팀장 정보 · 사진 |
+| `api/apps.js` | 지원 · 취소 · 내 지원 · 받은 신청서 · 합격/불합격 · 결과 확인 · 불참여 |
 | `api/reviews.js` | 완료된 프로젝트 · 후기 |
-| `api/notices.js` | 사이트 공지(📢, 관리자 쓰기 포함) · 내 알림(🔔) |
 | `api/reports.js` | 모집글 · 회원 신고 |
-| `api/teams.js` | 팀채팅 전부 (파일 · 공지 · 채팅 · 자료 · 투표 · 일정 · 시간 조율 · 팀원 관리 · 프로젝트 완료) |
-| `api/invites.js` | 회원 고유 링크 · 팀 초대 |
-| `api/contests.js` | 주요공모전 (관리자 등록 · 수정 · 삭제 포함) · 회원 등록 요청 |
+| `api/notices.js` | 📢 사이트 공지 (보기 · 읽음 · 관리자 쓰기) |
+| `api/notis.js` | 🔔 내 알림함 |
+| `api/links.js` | [초대] 회원 고유 링크 화면 (`#u/코드`) |
+| `api/invites.js` | [초대] 팀 초대 보내기 · 받은 초대 수락/거절 |
+| `api/contests.js` | 주요공모전 목록 · 관리자 등록/수정/삭제 |
+| `api/contest-reqs.js` | 공모전 등록 요청 (회원 요청 · 관리자 목록/반려) |
 | `api/dashboard.js` | 마이페이지 대시보드 |
-| `api/admin.js` | 관리자: 회원 · 모집글 · 매칭 현황 · 신고 처리 |
+| `api/team/room.js` | 팀채팅 방 한 번에 불러오기 (3초마다) |
+| `api/team/files.js` · `notice.js` · `chat.js` · `library.js` · `votes.js` · `schedule.js` | 파일 · 팀 공지 · 채팅 · 자료 · 투표 · 일정/시간 조율 |
+| `api/team/remove.js` | 공지 · 자료 · 투표 · 일정 지우기 |
+| `api/team/members.js` | 팀장 전용: 수정 권한 · 내보내기 · 프로젝트 완료 |
+| `api/admin/users.js` · `posts.js` · `matching.js` · `reports.js` | 관리자: 회원 관리 · 모집글 관리 · 매칭 현황 · 신고 처리 |
 
 - **어떤 API가 어디 있는지 모르겠으면** VS Code에서 `Ctrl + Shift + F` → 주소(예: `/api/posts/:id/apply`)로 찾기
-- `api/` 파일은 `const { … } = require("../lib/…")`로 필요한 함수만 가져다 씀. 새 함수를 여러 API에서 같이 쓰려면 `lib/data.js`(DB 씀)나 `lib/util.js`(DB 안 씀)에 만들고 `module.exports`에 이름 추가
+- `api/` 파일은 `const { … } = require("../lib/…")`로 필요한 함수만 가져다 씀. 함수 하나를 여러 파일에서 같이 쓰게 되면, 그 데이터 주제에 맞는 `lib/` 파일(회원이면 `users.js`, 모집글이면 `posts.js` …)에 옮기고 `module.exports`에 이름 추가. 어디서나 쓰는 작은 도우미는 `lib/util.js`
 - 새 기능 파일(`api/새파일.js`)을 만들면 `server.js`의 "API 연결"에 `app.use(require("./api/새파일"));` 한 줄 추가
 - **미들웨어** = 요청이 API 본문에 닿기 전에 거치는 함수. 모든 요청에 붙이는 것(JSON 읽기 · 세션 · 화면 파일)은 `server.js`의 `app.use(...)`에서 **위에서부터 순서대로**, 특정 API에만 붙이는 것(`requireUser`, `rawFile` 등)은 그 API 주소 뒤에 씀
 
@@ -75,7 +103,7 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 
 ## DB 표 (MariaDB `hangoutwithme`)
 
-표 정의는 `db/schema/*.sql`, 전체 구조 · 규칙은 [db-design.md](db-design.md). `lib/data.js`가 `const { db } = require("../db")`로 받아서 내보내고, `api/` 파일들은 `require("../lib/data")`에서 `db`를 가져다 씀.
+표 정의는 `db/schema/*.sql`, 전체 구조 · 규칙은 [db-design.md](db-design.md). 각 파일이 `const { db } = require("../db")`로 바로 가져다 씀 (`api/team/` · `api/admin/` 안의 파일은 `../../db`).
 
 | 표 | 내용 |
 |---|---|
@@ -123,7 +151,7 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 
 ## 주요 함수
 
-> 어디 있나: `notify` · `findUser` · `findPost` · `memOf` · `postOut` · `profOf` · `ratingOf` · `chatState` · `sweep` 등 여러 API가 같이 쓰는 것은 `lib/data.js`, `isLocal` · `isMember`는 `middleware/auth.js`, `ymd` · `str` · `isDate` · `isUrl` · `textList`는 `lib/util.js`. 한 기능만 쓰는 것(`readPostBody` · `photoExt` · `canReceive` · `codeOf` · `readContest` · `noticeOut` 등)은 그 기능의 `api/*.js` 안에 있음
+> 어디 있나: `notify` · `findUser` · `findPost` · `memOf` · `postOut` · `profOf` · `ratingOf` · `chatState` · `sweep` 등 여러 API가 같이 쓰는 것은 데이터 주제별 `lib/` 파일(`users` · `posts` · `team` · `apps` · `profile` · `notify` — 위 '파일 구성' 표), `isLocal` · `isMember`는 `middleware/auth.js`, `ymd` · `str` · `isDate` · `isUrl` · `textList`는 `lib/util.js`. 한 기능만 쓰는 것(`readPostBody` · `photoExt` · `canReceive` · `codeOf` · `readContest` · `noticeOut` 등)은 그 기능의 `api/` 파일 안에 있음
 
 | 함수 | 하는 일 |
 |---|---|
@@ -276,7 +304,7 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 - **[메일] 팀 Gmail 주소 · 앱 비밀번호는 `.env`에만** ([mail.md](mail.md)) (`MAIL_USER` · `MAIL_PASS` · `MAIL_FROM_NAME`). `.env`는 `.gitignore`라 안 올라감. `.env`가 없으면 메일만 꺼지고(`[메일] 꺼짐`) 나머지는 정상. 회원가입하면 `sendMail()`로 축하 메일 + 🔔 환영 알림. 메일을 보낼 컴퓨터는 `npm install`(nodemailer) 필요
 - 내 정보 수정 · 비밀번호 변경은 **지금 비밀번호를 다시 확인**. 비밀번호를 바꾸면 그 회원의 다른 세션은 지움
 - [계정 찾기] 아이디 · 비밀번호 찾기는 **결과를 가입한 이메일로만** 보내고, 화면 답은 아이디 · 이메일이 맞든 틀리든 같음. 인증 코드는 서버 메모리에 해시로만(10분, 5번 틀리면 삭제), 같은 요청은 1분에 1번
-- **관리자는 localhost에서만** 로그인됨 (`isLocal`, `adminBlocked`). 터널로 들어오면 일반 오류로 거절
+- **관리자는 localhost에서만** 로그인됨 (`isLocal`, `adminBlocked`). 터널로 들어오면 일반 오류로 거절. Nginx를 거친 요청(`X-Forwarded-For`)도 거절 → 관리자는 `http://localhost:3000` 직접 ([nginx.md](nginx.md))
 - 세션 비밀 키는 코드에 없음. 처음 실행 때 만들어서 DB(`app_settings`)에 보관. DB 접속 정보는 `.env` → **.env와 DB 내보내기 파일은 GitHub에 올리면 안 됨**
 - 공개하는 파일은 `index.html`, `css/`, `js/`, `logo.png`만. .env · server.js · lib/ · middleware/ · api/ · db/는 주소로 못 엶 (`middleware/public.js`)
 - 업로드 파일은 확장자로 형식을 정하고, 팀원만 열 수 있음

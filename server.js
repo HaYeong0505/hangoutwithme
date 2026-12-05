@@ -1,13 +1,14 @@
 // ===== 행아웃윗미 서버 (Node.js + Express) =====
 // npm start로 켜면 http://localhost:3000 에서 화면 파일(index.html, js, css)을 보내 주고,
-// 화면이 부르는 /api/... 주소에 답함. 데이터는 전부 이 폴더의 data.db(SQLite)에 저장됨.
+// 화면이 부르는 /api/... 주소에 답함. 데이터는 전부 XAMPP의 MariaDB(MySQL)에 저장됨 (서버를 켜기 전에 MySQL Start).
 //
 // 폴더 구성 (설명: docs/server.md)
 //   server.js  이 파일. 설정을 불러오고, 웹 서버를 만들고, api/ 파일들을 연결한 뒤 서버를 켬
 //   lib/       여러 API가 같이 쓰는 코드 (설정 · 도우미 · 메일 · DB 도우미 · 시작 작업)
 //   middleware/ 요청이 API에 닿기 전에 거치는 문지기 (세션 · 로그인 확인 · 파일 받기 · 화면 파일 공개)
 //   api/       기능별 API (/api/... 주소). 파일 하나 = 기능 하나
-//   db/        DB 열기 · 표 정의(schema) · 공모전 목록(seed)
+//   db/        DB 접속 · 표 정의(schema) · 공모전 목록(seed)
+//   nginx/     (선택) Node 앞에 두는 Nginx 설정 (docs/nginx.md)
 //
 // 읽는 법 (api/*.js): router.get("/api/주소", ...) = 데이터 달라는 요청 (불러오기)
 //          router.post / router.put = 새로 만들기 / 고치기,  router.delete = 지우기
@@ -38,19 +39,43 @@ async function main() {
   app.use(require("./middleware/public"));          // 화면 파일(index.html · css · js · logo)만 공개 (middleware/public.js)
 
   // ===== API 연결 =====
-  // 기능별 파일(api/*.js)의 주소들을 이 서버에 붙임
+  // 기능별 파일(api/ 폴더, 파일 하나 = 기능 하나)의 주소들을 이 서버에 붙임
+  // 회원 · 내 계정
+  app.use(require("./api/auth"));
   app.use(require("./api/account"));
-  app.use(require("./api/posts"));
-  app.use(require("./api/apps"));
+  app.use(require("./api/find-account"));
   app.use(require("./api/profile"));
+  app.use(require("./api/photo"));
+  // 모집글 · 지원 · 후기
+  app.use(require("./api/posts"));
+  app.use(require("./api/favs"));
+  app.use(require("./api/leader"));
+  app.use(require("./api/apps"));
   app.use(require("./api/reviews"));
-  app.use(require("./api/notices"));
   app.use(require("./api/reports"));
-  app.use(require("./api/teams"));
+  // 공지 · 알림 · 초대 · 공모전 · 대시보드
+  app.use(require("./api/notices"));
+  app.use(require("./api/notis"));
+  app.use(require("./api/links"));
   app.use(require("./api/invites"));
   app.use(require("./api/contests"));
+  app.use(require("./api/contest-reqs"));
   app.use(require("./api/dashboard"));
-  app.use(require("./api/admin"));
+  // 팀채팅 (api/team/)
+  app.use(require("./api/team/room"));
+  app.use(require("./api/team/files"));
+  app.use(require("./api/team/notice"));
+  app.use(require("./api/team/chat"));
+  app.use(require("./api/team/library"));
+  app.use(require("./api/team/votes"));
+  app.use(require("./api/team/schedule"));
+  app.use(require("./api/team/remove"));
+  app.use(require("./api/team/members"));
+  // 관리자 (api/admin/)
+  app.use(require("./api/admin/users"));
+  app.use(require("./api/admin/posts"));
+  app.use(require("./api/admin/matching"));
+  app.use(require("./api/admin/reports"));
   app.use(require("./middleware/error").errorHandler); // 처리 못 한 오류는 마지막에 여기서 JSON으로 알려 줌 (middleware/error.js)
 
   // 포트: 환경변수 PORT가 있으면 그 값, 없으면 3000

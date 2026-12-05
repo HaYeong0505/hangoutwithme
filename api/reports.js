@@ -2,9 +2,11 @@
 // 채팅 신고는 api/teams.js, 신고 처리는 api/admin.js
 const express = require("express");
 const { REPORT_REASONS } = require("../lib/config");
+const { findPost } = require("../lib/posts");
+const { findUser } = require("../lib/users");
 const { now } = require("../lib/util");
-const { db, findUser, findPost } = require("../lib/data");
 const { requireUser } = require("../middleware/auth");
+const { db } = require("../db");
 const router = express.Router();
 
 // ===== 신고 =====

@@ -1,8 +1,12 @@
 // ===== API: 완료된 프로젝트 · 후기 =====
 const express = require("express");
+const { notify, tn } = require("../lib/notify");
+const { POST_SQL, findPost } = require("../lib/posts");
+const { memOf } = require("../lib/team");
+const { findUser, GONE } = require("../lib/users");
 const { now, ymd, str } = require("../lib/util");
-const { db, findUser, POST_SQL, findPost, memOf, GONE, notify, tn } = require("../lib/data");
 const { requireUser } = require("../middleware/auth");
+const { db } = require("../db");
 const router = express.Router();
 
 // ===== 마이페이지: 완료된 프로젝트 · 후기 =====

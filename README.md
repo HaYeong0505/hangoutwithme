@@ -77,6 +77,27 @@ MAIL_FROM_NAME=행아웃윗미
 - `.env`가 없으면 서버를 켤 때 `[메일] 꺼짐`이 나오고, **메일만 안 보내고 나머지는 그대로** 돼요. 메일을 시연할 컴퓨터에만 있으면 돼요.
 - `.env`는 `.gitignore`에 들어 있어서 GitHub에 올라가지 않아요. **저장소가 공개라서 절대 올리면 안 돼요.** 필요한 사람에게만 직접 전달하세요.
 
+## Nginx 앞에 두기 (선택, 시연용 추천)
+
+Node 서버 앞에 [Nginx](https://nginx.org)를 두면 css · js · 로고는 Nginx가 바로 보내고, 나머지(화면 · API)만 Node로 넘겨요. ([docs/nginx.md](docs/nginx.md))
+
+1. nginx.org에서 **Windows용 Stable** 버전을 받아 `C:\nginx`에 풀기 (`C:\nginx\nginx.exe`가 있어야 해요)
+2. XAMPP **MySQL Start** → `npm start` (Node, 3000번)
+3. 새 터미널에서:
+
+```powershell
+npm run nginx:start
+```
+
+이제 <http://localhost> (80번)로 접속하면 Nginx를 거쳐요. 끌 때:
+
+```powershell
+npm run nginx:stop
+```
+
+- **관리자 로그인은 Nginx를 거치면 막혀요.** 관리자는 <http://localhost:3000> 으로 직접 접속하세요.
+- XAMPP의 **Apache는 켜지 마세요.** 둘 다 80번을 써서 Nginx가 안 켜져요.
+
 ## 인터넷에 잠깐 공개하기 (발표·시연용)
 
 서버를 켠 상태에서 새 터미널을 열고 실행하세요.
@@ -85,11 +106,20 @@ MAIL_FROM_NAME=행아웃윗미
 winget install Cloudflare.cloudflared
 ```
 
+Nginx를 켰으면 80번으로 연결하세요.
+
+```powershell
+cloudflared tunnel --url http://localhost:80
+```
+
+Nginx 없이 쓸 때는 Node로 바로 연결해요.
+
 ```powershell
 cloudflared tunnel --url http://localhost:3000
 ```
 
 출력에 나오는 `https://….trycloudflare.com` 주소를 공유하면 돼요. 터미널을 닫으면 주소가 사라지고, 다시 켤 때마다 주소가 바뀌어요.
+**MySQL(3306)은 절대 터널로 열지 마세요.**
 
 ## 파일 구성
 
@@ -100,6 +130,7 @@ cloudflared tunnel --url http://localhost:3000
 | `middleware/` | 미들웨어: 로그인 세션 · 로그인/권한 확인 · 파일 받기 · 화면 파일 공개 · 오류 처리 |
 | `api/` | 기능별 API (회원, 모집글, 지원, 프로필, 후기, 공지·알림, 신고, 팀채팅, 초대, 공모전, 대시보드, 관리자) |
 | `db/` | MariaDB 접속 · 표 정의(`schema/`) · 공모전 목록(`seed.js`) · 예전 data.db 옮기기(`import-sqlite.js`) |
+| `nginx/` | Nginx 설정 틀(`nginx.conf.template`) · 켜기/끄기(`nginx.js`, `npm run nginx:start`) |
 | `index.html` | 화면 뼈대 |
 | `css/style.css` | 스타일 |
 | `js/util.js` | 공통 도우미 함수 |

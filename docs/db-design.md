@@ -28,7 +28,7 @@
 | 파일 | 하는 일 |
 |---|---|
 | `db/schema/01_account.sql` ~ `05_admin.sql` | 표 정의. **서버를 켤 때마다 번호 순서대로 실행** (`CREATE TABLE IF NOT EXISTS`라서 이미 있으면 그대로) |
-| `db/index.js` | MariaDB 접속(`mysql2`) · DB가 없으면 만들기 · 스키마 실행 · `seed.js`의 새 공모전 추가. `db.prepare(SQL).get/all/run(...)`(앞에 `await`) · `db.transaction(async () => …)()` 제공. `lib/data.js`가 받아서 `api/` 파일들에 나눠 줌 |
+| `db/index.js` | MariaDB 접속(`mysql2`) · DB가 없으면 만들기 · 스키마 실행 · `seed.js`의 새 공모전 추가. `db.prepare(SQL).get/all/run(...)`(앞에 `await`) · `db.transaction(async () => …)()` 제공. `lib/` · `api/` 파일들이 `require("../db")`로 가져다 씀 |
 | `db/seed.js` | **공모전 전용 파일.** `CONTESTS` 목록에 적고 서버를 다시 켜면 추가됨. 한 번 넣은 이름은 `app_settings`(`seed_contests`)에 기억 → 관리자 화면에서 지우거나 고쳐도 되살아나지 않음. 잘못 적은 항목은 서버 창에 이유를 알려 주고 건너뜀 |
 | `db/import-sqlite.js` | **예전 `data.db`(SQLite)의 내용을 MariaDB로 옮기는 도구** (아래). 한 번만 씀 |
 

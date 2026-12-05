@@ -1,15 +1,13 @@
 // ===== API: 모집글 =====
-// 게시판 목록 · 작성 · 수정 · 삭제 · 마감 · 찜 · 팀장 프로필
+// 게시판 목록 · 작성 · 수정 · 삭제 · 모집 마감/다시 열기
 const express = require("express");
-const fs = require("fs");
-const path = require("path");
-const { UPLOAD_DIR } = require("../lib/config");
-const { now, ymd } = require("../lib/util");
-const { db, findUser, POST_SQL, findPost, addMember, setSlots, VISIBLE, postOut, deletePost, postPeople, profOf, ratingOf, notify, tn } = require("../lib/data");
+const { notify, tn } = require("../lib/notify");
+const { POST_SQL, findPost, VISIBLE, postOut, deletePost, postPeople, setSlots } = require("../lib/posts");
+const { addMember } = require("../lib/team");
+const { now } = require("../lib/util");
 const { viewer, requireUser } = require("../middleware/auth");
+const { db } = require("../db");
 const router = express.Router();
-
-// ===== 모집글 =====
 
 // 게시판 목록: 블라인드된 글은 작성자 본인에게만 보임
 router.get("/api/posts", async (req, res) => {
@@ -18,49 +16,6 @@ router.get("/api/posts", async (req, res) => {
     .filter(p => !p.blinded || (u && p.owner === u.id));
   res.json(await Promise.all(rows.map(p => postOut(p, u))));
 });
-// [찜] 관심 모집글 (js/fav.js) — 찜 목록은 bookmarks 표 (모집글이 지워지면 같이 지워짐)
-// 내 찜 목록 → [모집글 번호] (게시판에서 안 보이는 글 = 탈퇴한 팀장 글 · 남의 블라인드 글은 빼고)
-router.get("/api/my/favs", requireUser, async (req, res) => {
-  const rows = (await db.prepare(`SELECT b.pid FROM bookmarks b JOIN posts p ON p.id=b.pid WHERE b.uid=? AND ${VISIBLE} AND (p.blinded=0 OR p.owner=?) ORDER BY b.created_at DESC`).all(req.user.id, req.user.id));
-  res.json(rows.map(r => r.pid));
-});
-// 찜 켜기/끄기 {on: true/false}. 내가 만든 팀은 찜 못 함. 이미 찜했는데 또 켜도 오류 아님
-router.post("/api/posts/:id/fav", requireUser, async (req, res) => {
-  const p = (await db.prepare(`SELECT * FROM posts p WHERE p.id=? AND ${VISIBLE}`).get(+req.params.id));
-  if (!p || (p.blinded && p.owner !== req.user.id)) return res.status(404).json({ error: "없거나 볼 수 없는 모집글이에요." });
-  if (p.owner === req.user.id) return res.status(400).json({ error: "내가 만든 팀은 찜할 수 없어요." });
-  if ((req.body || {}).on) (await db.prepare("INSERT IGNORE INTO bookmarks (uid,pid,created_at) VALUES (?,?,?)").run(req.user.id, p.id, now()));
-  else (await db.prepare("DELETE FROM bookmarks WHERE uid=? AND pid=?").run(req.user.id, p.id));
-  res.json({ ok: true, on: !!(req.body || {}).on });
-});
-
-// [팀장 프로필] (js/leader.js) — 모집글 상세에서 팀장 이름을 누르면 보이는 창. 로그인한 회원만
-//   게시판에서 볼 수 있는 모집글의 팀장만 (탈퇴한 팀장 글 · 남의 블라인드 글은 404)
-const leaderPost = async (req, res) => {
-  const p = (await db.prepare(`SELECT * FROM posts p WHERE p.id=? AND ${VISIBLE}`).get(+req.params.id));
-  if (!p || (p.blinded && p.owner !== req.user.id)) { res.status(404).json({ error: "없거나 볼 수 없는 모집글이에요." }); return null; }
-  return p;
-};
-// 프로필(소속 · 경력 · 수상 · 포폴) + 별점 평균 · 후기 수 + 최근 후기 3개(쓴 사람 이름은 안 보냄) + 팀장으로 만든 팀 수 · 완료한 프로젝트 수
-router.get("/api/posts/:id/leader", requireUser, async (req, res) => {
-  const p = (await leaderPost(req, res)); if (!p) return;
-  const u = (await findUser(p.owner)), prof = (await profOf(u.id));
-  const recent = (await db.prepare("SELECT r.stars, r.body, r.created_at, IFNULL(pp.name,'') team FROM reviews r LEFT JOIN posts pp ON pp.id=r.pid WHERE r.to_uid=? ORDER BY r.id DESC LIMIT 3").all(u.id))
-    .map(r => ({ s: r.stars, t: r.body, team: r.team, at: ymd(r.created_at) }));
-  res.json({ name: u.name, photo: !!prof.photo, aff: prof.aff, car: prof.car, aw: prof.aw, pf: prof.pf,
-    rating: (await ratingOf(u.id)), reviews: (await db.prepare("SELECT COUNT(*) n FROM reviews WHERE to_uid=?").get(u.id)).n, recent,
-    led: (await db.prepare("SELECT COUNT(*) n FROM posts WHERE owner=?").get(u.id)).n,
-    done: (await db.prepare("SELECT COUNT(*) n FROM posts WHERE owner=? AND done_at IS NOT NULL").get(u.id)).n });
-});
-// 팀장 프로필 사진
-router.get("/api/posts/:id/leader/photo", requireUser, async (req, res) => {
-  const p = (await leaderPost(req, res)); if (!p) return;
-  const ph = (await db.prepare("SELECT photo FROM profiles WHERE uid=?").get(p.owner));
-  if (!ph || !ph.photo) return res.status(404).json({ error: "사진이 없어요." });
-  res.set({ "Content-Type": ph.photo.endsWith(".png") ? "image/png" : "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache" });
-  fs.createReadStream(path.join(UPLOAD_DIR, ph.photo)).on("error", () => res.status(404).end()).pipe(res);
-});
-
 // readPostBody(보낸 내용, 지금 최대 인원) = 모집글 작성·수정 때 보낸 값 검사하고 정리하기
 //   ctitle = 공모전 이름 (등록된 공모전만) → contest_id로 바꿈
 //   [모집 직무] slots [{r, n, done}] (예전 방식 need ["기획"]도 받음 → 직무마다 1명)
@@ -112,7 +67,6 @@ router.put("/api/posts/:id", requireUser, async (req, res) => {
   })();
   res.json((await postOut((await findPost(p.id)), req.user)));
 });
-
 // 모집글 삭제 (팀장만). 지원서와 팀채팅 내용도 같이 지움
 router.delete("/api/posts/:id", requireUser, async (req, res) => {
   const p = (await findPost(+req.params.id));
@@ -123,7 +77,6 @@ router.delete("/api/posts/:id", requireUser, async (req, res) => {
   for (const uid of told) (await notify(uid, tn(p) + " 모집글을 팀장이 삭제했어요. 지원과 팀채팅도 함께 정리됐어요.", "#board"));
   res.json({ ok: true });
 });
-
 // [게시판] 팀장: 모집 마감 / 다시 열기 {status: "closed" | "open"}. 대기 중인 신청서는 그대로 남음. 완료된 프로젝트는 못 바꿈
 router.post("/api/posts/:id/status", requireUser, async (req, res) => {
   const p = (await findPost(+req.params.id)), st = (req.body || {}).status;

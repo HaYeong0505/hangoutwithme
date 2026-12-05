@@ -59,8 +59,14 @@ index.html  뼈대만 있음                          Express 웹 서버
 | `js/account.js` | [account.md](account.md) | 🔑 마이페이지 내 정보 수정(이름 · 이메일) · 비밀번호 변경 · 회원가입 입력 검사 · 아이디 · 비밀번호 찾기(메일) |
 | `js/leader.js` | [leader.md](leader.md) | 👤 모집글 상세에서 팀장 프로필 · 별점 · 후기 보기 |
 | `js/fav.js` | [fav.md](fav.md) | ⭐ 관심 모집글 찜하기 (게시판 ☆/★ · 찜한 글만 모아 보기) |
-| (api/teams.js · page-team.js) | [unread.md](unread.md) | 🔴 팀채팅 메시지 옆 안 읽은 팀원 수 (카톡의 '1'처럼) |
+| (api/team/room.js · page-team.js) | [unread.md](unread.md) | 🔴 팀채팅 메시지 옆 안 읽은 팀원 수 (카톡의 '1'처럼) |
 | `js/roles.js` | [roles.md](roles.md) | 🧩 모집 직무 체크박스 · 직무별 인원 · 다 구한 직무 회색 표시 |
+
+---
+
+## Nginx
+
+[nginx.md](nginx.md) — Node 서버 앞의 Nginx(리버스 프록시): 구조 · 켜는 순서 · 설정 이유
 
 ---
 

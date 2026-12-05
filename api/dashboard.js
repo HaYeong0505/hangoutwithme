@@ -1,8 +1,9 @@
 // ===== API: 마이페이지 대시보드 =====
 const express = require("express");
+const { POST_SQL } = require("../lib/posts");
 const { now, daysLater, ymd } = require("../lib/util");
-const { db, POST_SQL } = require("../lib/data");
 const { requireUser } = require("../middleware/auth");
+const { db } = require("../db");
 const router = express.Router();
 
 // ===== [대시보드] 마이페이지 대시보드 데이터 =====

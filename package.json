@@ -8,6 +8,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "nginx:start": "node nginx/nginx.js start",
+    "nginx:stop": "node nginx/nginx.js stop",
+    "nginx:reload": "node nginx/nginx.js reload",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {

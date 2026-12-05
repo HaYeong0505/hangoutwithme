@@ -5,10 +5,10 @@
 
 // acBtns() = 개인 프로필 칸의 두 버튼 (page-mypage.js의 pMy()가 부름)
 const acBtns=()=>`<button class="btn sm o" data-a="acInfo">내 정보 수정</button> <button class="btn sm o" data-a="acPw">비밀번호 변경</button>`;
-const PW_MIN=6,PW_MAX=12; // 비밀번호 6~12자 (api/account.js의 PW_MIN · PW_MAX와 같게)
+const PW_MIN=6,PW_MAX=12; // 비밀번호 6~12자 (lib/account-rules.js의 PW_MIN · PW_MAX와 같게)
 
 // [가입 검사] signupError(아이디, 비밀번호, 비밀번호 확인, 이메일) = 규칙에 안 맞으면 오류 글, 맞으면 ""
-//   actions.js의 authOk(회원가입)가 서버에 보내기 전에 부름. 규칙은 api/account.js [가입 검사]와 같게
+//   actions.js의 authOk(회원가입)가 서버에 보내기 전에 부름. 규칙은 lib/account-rules.js [가입 검사]와 같게
 const ID_RE=/^[A-Za-z0-9]{4,16}$/,EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function signupError(id,pw,pw2,email){
 if(!EMAIL_RE.test(email))return"이메일 주소를 확인해 주세요. (예: name@example.com)";
@@ -44,7 +44,7 @@ return send(b,"/api/me/pw","POST",{cur,pw},"비밀번호를 바꿨어요.")}
 // [계정 찾기] 로그인 창 아래 [아이디 찾기] · [비밀번호 찾기] → 결과는 가입한 이메일로
 // 서버: POST /api/find-id {email} · POST /api/pw-reset/request {id, email} · POST /api/pw-reset/confirm {id, code, pw}
 //   아이디 · 이메일이 틀려도 화면에는 "맞으면 보냈어요"만 나옴 (남이 가입 여부를 알아내지 못하게)
-const RESET_MIN=10; // 인증 코드 유효 시간(분) (api/account.js의 RESET_MIN과 같게)
+const RESET_MIN=10; // 인증 코드 유효 시간(분) (api/find-account.js의 RESET_MIN과 같게)
 let FIND_ID=""; // 비밀번호 찾기 ①에서 적은 아이디 (②에서 같이 보냄)
 // acFindM(탭, 미리 채울 아이디) = 찾기 창 ① ("id" 아이디 찾기: 이메일 / "pw" 비밀번호 찾기: 아이디 + 이메일)
 function acFindM(t,id){const tab=(v,n)=>`<button class="${t===v?"on":""}" data-a="acFind" data-v="${v}">${n}</button>`,back=`<button class="btn o" data-a="login">로그인으로</button>`;

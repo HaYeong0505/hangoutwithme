@@ -3,8 +3,8 @@
 // 쿠키 서명 키 + 세션을 DB의 sessions 표에 저장하는 저장소(DbStore)
 const crypto = require("crypto");
 const session = require("express-session");
+const { db } = require("../db");
 require("../lib/config"); // .env를 먼저 읽음
-const { db } = require("../lib/data");
 
 // ===== 세션 비밀 키 =====
 // 코드에 적어 두면 GitHub에 그대로 공개되니까, 환경변수 SESSION_SECRET을 쓰거나

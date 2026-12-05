@@ -1,9 +1,14 @@
 // ===== API: 지원(매칭) =====
 // 지원하기 · 취소 · 내 지원 목록 · 받은 신청서 · 합격/불합격 · 결과 확인 · 불참여
 const express = require("express");
+const { findApp } = require("../lib/apps");
+const { notify, tn } = require("../lib/notify");
+const { POST_SQL, findPost, VISIBLE, needOf, openRole } = require("../lib/posts");
+const { EMPTY_PROF, profOf, ratingOf } = require("../lib/profile");
+const { inTeam, addMember } = require("../lib/team");
 const { now } = require("../lib/util");
-const { db, POST_SQL, findPost, findApp, inTeam, addMember, needOf, openRole, VISIBLE, EMPTY_PROF, profOf, ratingOf, notify, tn } = require("../lib/data");
 const { requireUser } = require("../middleware/auth");
+const { db } = require("../db");
 const router = express.Router();
 
 // ===== 지원(매칭) =====
