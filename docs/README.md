@@ -16,13 +16,13 @@ index.html  뼈대만 있음                          Express 웹 서버
   └ js 파일들이 #app 안을 채움                    └ /api/... 요청에 답함
                                                        │
   main.js     render() 화면 그리기                     ▼
-  page-*.js   화면마다 HTML 만들기              data.db (SQLite)
+  page-*.js   화면마다 HTML 만들기              MariaDB (XAMPP)  
   actions.js  버튼 동작 + 서버 요청 ──fetch──▶   회원 · 모집글 · 지원 · 팀채팅 …
 ```
 
 - 화면은 **페이지 하나(index.html)**. 주소 `#` 뒤만 바뀜 (`#board`, `#mypage`, `#post/3` …)
 - 주소가 바뀌거나 데이터가 바뀌면 `render()`가 **화면 전체를 새로 그림**
-- 데이터는 전부 서버의 `data.db`에 저장됨. 화면은 `api()`로 받아 와서 `TM`, `S`에 넣어 둠
+- 데이터는 전부 MariaDB(XAMPP의 MySQL)에 저장됨. 화면은 `api()`로 받아 와서 `TM`, `S`에 넣어 둠
 
 ---
 
@@ -66,7 +66,7 @@ index.html  뼈대만 있음                          Express 웹 서버
 
 ## DB 설계
 
-[db-design.md](db-design.md) — 표 구조 · 규칙 · 예전 data.db 자동 변환. 표 정의(SQL)는 `db/schema/` 폴더
+[db-design.md](db-design.md) — 표 구조 · 규칙 · MariaDB 설정 · 예전 data.db 옮기기. 표 정의(SQL)는 `db/schema/` 폴더
 
 ---
 

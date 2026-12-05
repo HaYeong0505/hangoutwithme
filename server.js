@@ -15,38 +15,50 @@
 //          req.body = 화면이 보낸 내용, req.params.id = 주소 안의 :id 자리, res.json(...) = 화면에 돌려주는 답
 //          res.status(400).json({ error: "..." }) = 실패. 이 error 글자가 화면 토스트에 그대로 뜸
 //
-// 쓰는 라이브러리: express 웹 서버 · express-session 로그인 유지 · bcrypt 비밀번호 암호화 · better-sqlite3 DB · nodemailer 메일
+// 쓰는 라이브러리: express 웹 서버 · express-session 로그인 유지 · bcrypt 비밀번호 암호화 · mysql2 DB(MariaDB) · nodemailer 메일
 const express = require("express");
 
-// 불러오는 순서가 중요: 설정(.env) → 메일 → DB → 시작 작업
+// 불러오는 순서가 중요: 설정(.env) → 메일 → DB
 require("./lib/config");   // .env 읽기 · 업로드 폴더 만들기
 require("./lib/mail");     // [메일] 켜짐/꺼짐 표시
-require("./lib/data");     // DB 열기 (db/index.js) · 공모전 목록 추가
-require("./lib/startup");  // 관리자 계정 자동 생성 · 계정 상태 정리 (1시간마다)
-const { sessionMiddleware } = require("./middleware/session");
+const { init } = require("./db");                 // DB(MariaDB) 접속 · 표 만들기 · 공모전 목록 추가
+const { startup } = require("./lib/startup");     // 관리자 계정 자동 생성 · 계정 상태 정리 (1시간마다)
+const { createSessionMiddleware } = require("./middleware/session");
 
-// ===== 웹 서버 만들기 =====
-// 모든 요청이 위에서부터 차례로 거치는 미들웨어 (순서 중요)
-const app = express();
-app.use(express.json());                  // 화면이 보낸 JSON을 req.body로 읽게 해 줌
-app.use(sessionMiddleware);               // 로그인 상태를 쿠키로 기억 (middleware/session.js)
-app.use(require("./middleware/public"));  // 화면 파일(index.html · css · js · logo)만 공개 (middleware/public.js)
+// DB는 따로 켜진 프로그램(MariaDB)이라 접속을 기다린 뒤에 서버를 켬
+async function main() {
+  await init();
+  await startup();
 
-// ===== API 연결 =====
-// 기능별 파일(api/*.js)의 주소들을 이 서버에 붙임
-app.use(require("./api/account"));
-app.use(require("./api/posts"));
-app.use(require("./api/apps"));
-app.use(require("./api/profile"));
-app.use(require("./api/reviews"));
-app.use(require("./api/notices"));
-app.use(require("./api/reports"));
-app.use(require("./api/teams"));
-app.use(require("./api/invites"));
-app.use(require("./api/contests"));
-app.use(require("./api/dashboard"));
-app.use(require("./api/admin"));
+  // ===== 웹 서버 만들기 =====
+  // 모든 요청이 위에서부터 차례로 거치는 미들웨어 (순서 중요)
+  const app = express();
+  app.use(express.json());                          // 화면이 보낸 JSON을 req.body로 읽게 해 줌
+  app.use(await createSessionMiddleware());         // 로그인 상태를 쿠키로 기억 (middleware/session.js)
+  app.use(require("./middleware/public"));          // 화면 파일(index.html · css · js · logo)만 공개 (middleware/public.js)
 
-// 포트: 환경변수 PORT가 있으면 그 값, 없으면 3000
-const PORT = +process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`서버가 켜졌어요: http://localhost:${PORT}/`));
+  // ===== API 연결 =====
+  // 기능별 파일(api/*.js)의 주소들을 이 서버에 붙임
+  app.use(require("./api/account"));
+  app.use(require("./api/posts"));
+  app.use(require("./api/apps"));
+  app.use(require("./api/profile"));
+  app.use(require("./api/reviews"));
+  app.use(require("./api/notices"));
+  app.use(require("./api/reports"));
+  app.use(require("./api/teams"));
+  app.use(require("./api/invites"));
+  app.use(require("./api/contests"));
+  app.use(require("./api/dashboard"));
+  app.use(require("./api/admin"));
+  app.use(require("./middleware/error").errorHandler); // 처리 못 한 오류는 마지막에 여기서 JSON으로 알려 줌 (middleware/error.js)
+
+  // 포트: 환경변수 PORT가 있으면 그 값, 없으면 3000
+  const PORT = +process.env.PORT || 3000;
+  app.listen(PORT, () => console.log(`서버가 켜졌어요: http://localhost:${PORT}/`));
+}
+
+main().catch(e => {
+  console.error("[서버] 켜지 못했어요:", e.message);
+  process.exit(1);
+});

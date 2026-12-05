@@ -18,10 +18,11 @@
 | `lib/mail.js` | 메일 보내기 `sendMail` · 가입 축하 메일 ([mail.md](mail.md)) |
 | `lib/data.js` | 여러 API가 같이 쓰는 DB 함수: `findUser` · `findPost` · `memOf` · `postOut` · `notify` · `sweep` · `chatState` … (아래 '주요 함수') |
 | `lib/startup.js` | 서버 켤 때 한 번: 관리자 계정 자동 생성 · 고유 링크 코드 채우기 · 1시간마다 `sweep()` |
-| `middleware/session.js` | [미들웨어] 로그인 상태를 쿠키로 기억 `sessionMiddleware` · 세션 비밀 키 · 세션을 `sessions` 표에 저장하는 `SqliteStore` |
+| `middleware/session.js` | [미들웨어] 로그인 상태를 쿠키로 기억 `createSessionMiddleware()` · 세션 비밀 키 · 세션을 `sessions` 표에 저장하는 `DbStore` |
 | `middleware/auth.js` | [미들웨어] 문지기: `requireUser` · `requireAdmin` · `requireMember` (+ `viewer` · `isLocal` · `deny`) |
 | `middleware/upload.js` | [미들웨어] 파일 받기 `rawFile(MB)` · 너무 크면 알려 주는 `uploadError(이름, MB)` (프로필 사진 · 팀채팅 파일) |
 | `middleware/public.js` | [미들웨어] 화면 파일만 공개: `index.html` · `css/` · `js/` · `logo.png` |
+| `middleware/error.js` | [미들웨어] 처리 못 한 오류를 JSON으로 안내 (중복 요청은 409, 그 밖은 500). 자세한 내용은 서버 창에만 |
 | `api/account.js` | 회원: 가입 · 로그인 · 로그아웃 · 탈퇴 · 내 정보 수정 · 비밀번호 변경 · 아이디/비밀번호 찾기 |
 | `api/posts.js` | 모집글: 목록 · 작성 · 수정 · 삭제 · 마감 · 찜 · 팀장 프로필 |
 | `api/apps.js` | 지원: 지원 · 취소 · 내 지원 · 받은 신청서 · 합격/불합격 · 결과 확인 · 불참여 |
@@ -72,7 +73,7 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 
 ---
 
-## DB 표 (data.db)
+## DB 표 (MariaDB `hangoutwithme`)
 
 표 정의는 `db/schema/*.sql`, 전체 구조 · 규칙은 [db-design.md](db-design.md). `lib/data.js`가 `const { db } = require("../db")`로 받아서 내보내고, `api/` 파일들은 `require("../lib/data")`에서 `db`를 가져다 씀.
 
@@ -276,7 +277,7 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 - 내 정보 수정 · 비밀번호 변경은 **지금 비밀번호를 다시 확인**. 비밀번호를 바꾸면 그 회원의 다른 세션은 지움
 - [계정 찾기] 아이디 · 비밀번호 찾기는 **결과를 가입한 이메일로만** 보내고, 화면 답은 아이디 · 이메일이 맞든 틀리든 같음. 인증 코드는 서버 메모리에 해시로만(10분, 5번 틀리면 삭제), 같은 요청은 1분에 1번
 - **관리자는 localhost에서만** 로그인됨 (`isLocal`, `adminBlocked`). 터널로 들어오면 일반 오류로 거절
-- 세션 비밀 키는 코드에 없음. 처음 실행 때 만들어서 data.db에 보관 → **data.db는 절대 GitHub에 올리면 안 됨**
-- 공개하는 파일은 `index.html`, `css/`, `js/`, `logo.png`만. data.db · server.js · lib/ · middleware/ · api/는 주소로 못 엶 (`middleware/public.js`)
+- 세션 비밀 키는 코드에 없음. 처음 실행 때 만들어서 DB(`app_settings`)에 보관. DB 접속 정보는 `.env` → **.env와 DB 내보내기 파일은 GitHub에 올리면 안 됨**
+- 공개하는 파일은 `index.html`, `css/`, `js/`, `logo.png`만. .env · server.js · lib/ · middleware/ · api/ · db/는 주소로 못 엶 (`middleware/public.js`)
 - 업로드 파일은 확장자로 형식을 정하고, 팀원만 열 수 있음
 - 프로필 사진은 **파일 내용**으로 png/jpg인지 확인(`photoExt`)하고, 본인과 지원받은 팀장만 열 수 있음. 응답은 `no-cache`라 다른 계정으로 바꿔 로그인하면 브라우저도 다시 확인함

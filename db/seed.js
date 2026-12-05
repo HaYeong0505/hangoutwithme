@@ -1,5 +1,5 @@
 // ===== 공모전 전용 파일 =====
-// 아래 CONTESTS 목록에 공모전을 적고 서버를 다시 켜면(Ctrl+C → node server.js) data.db에 추가됨.
+// 아래 CONTESTS 목록에 공모전을 적고 서버를 다시 켜면(Ctrl+C → node server.js) DB에 추가됨.
 //
 // 알아둘 것
 //   · 이 파일의 공모전은 한 번만 들어감. 관리자 화면에서 지우거나 고친 것은 다시 켜도 되살아나거나 되돌아가지 않음
@@ -205,9 +205,9 @@ function check(c) {
 }
 
 // addContests(db) = 목록에서 아직 안 넣은 공모전만 DB에 넣음 (서버를 켤 때 db/index.js가 부름)
-function addContests(db) {
+async function addContests(db) {
   if (!CONTESTS.length) return;
-  const row = db.prepare("SELECT value FROM app_settings WHERE key=?").get(KEY);
+  const row = await db.prepare("SELECT `value` FROM app_settings WHERE `key`=?").get(KEY);
   const done = new Set(row ? JSON.parse(row.value) : []);
   const t = new Date().toISOString();
   let added = 0;
@@ -215,14 +215,14 @@ function addContests(db) {
     const { v, error } = check(c || {});
     if (error) { console.warn(`[공모전] "${(c && c.t) || "(이름 없음)"}" 은(는) 넣지 않았어요: ${error}`); continue; }
     if (done.has(v.t)) continue; // 전에 한 번 넣은 것 (그 뒤에 지웠어도 다시 안 넣음)
-    if (!db.prepare("SELECT 1 FROM contests WHERE t=?").get(v.t)) {
-      db.prepare("INSERT INTO contests (t,h,p,d,info,who,prize,sub,url,roles,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+    if (!(await db.prepare("SELECT 1 FROM contests WHERE t=?").get(v.t))) {
+      await db.prepare("INSERT INTO contests (t,h,p,d,info,who,prize,sub,url,roles,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
         .run(v.t, v.h, v.p, v.d, v.info, v.who, v.prize, v.sub, v.url, JSON.stringify(v.roles), t, t);
       added++;
     }
     done.add(v.t);
   }
-  db.prepare("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)").run(KEY, JSON.stringify([...done]));
+  await db.prepare("REPLACE INTO app_settings (`key`, `value`) VALUES (?, ?)").run(KEY, JSON.stringify([...done]));
   if (added) console.log(`[공모전] db/seed.js에서 공모전 ${added}개를 추가했어요.`);
 }
 

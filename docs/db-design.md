@@ -2,21 +2,37 @@
 
 [← 목차](README.md)
 
-**적용됨 (2026-12-02, newDBtest 가지).** 표 정의는 `db/schema/*.sql`, 여는 코드는 `db/index.js`.
+**MariaDB(MySQL)로 옮김 (2026-12-05, api-split 가지).** 예전에는 SQLite 파일(`data.db`) 하나였음. 표 정의는 `db/schema/*.sql`, 접속 코드는 `db/index.js`.
 
 ---
+
+## DB 서버: XAMPP의 MariaDB
+
+- **서버를 켜기 전에 XAMPP 제어판에서 MySQL을 Start** 해야 함 (꺼져 있으면 서버가 "MySQL을 Start 했는지 확인해 주세요"라고 하고 꺼짐)
+- XAMPP에 들어 있는 것은 **MariaDB 10.4** (MySQL에서 갈라져 나온 호환 DB). 문법 · 도구(phpMyAdmin)는 MySQL과 같음
+- 접속 정보는 `.env` (없으면 아래 기본값). 수업 환경 기본값이 `root` / 비밀번호 없음
+
+| `.env` 이름 | 기본값 | 뜻 |
+|---|---|---|
+| `DB_HOST` | `127.0.0.1` | DB 서버 주소 (이 PC) |
+| `DB_PORT` | `3306` | MariaDB 포트 |
+| `DB_USER` | `root` | 접속 계정 |
+| `DB_PASSWORD` | (비어 있음) | 접속 비밀번호 |
+| `DB_NAME` | `hangoutwithme` | DB 이름. 없으면 서버가 만듦 |
+
+- 데이터 보기: XAMPP에서 Apache도 Start → MySQL 줄의 **Admin** → phpMyAdmin에서 `hangoutwithme` (보기만 하고 고치지 않기)
+- **3306 포트는 터널로 열지 않기.** `root` / 빈 비밀번호라 열리면 누구나 DB를 지울 수 있음
 
 ## 파일
 
 | 파일 | 하는 일 |
 |---|---|
-| `data.db` | DB 파일 하나 (깃에 안 올림). 없으면 서버가 켤 때 만듦 |
-| `db/schema/01_account.sql` ~ `05_admin.sql` | 표 정의. **서버를 켤 때마다 번호 순서대로 실행** (`CREATE … IF NOT EXISTS`라서 이미 있으면 그대로) |
-| `db/index.js` | DB 열기 + 외래 키 검사 켜기 + 스키마 실행 + `seed.js`의 새 공모전 추가. `lib/data.js`가 `const { db } = require("../db")` 한 줄로 받아서 `api/` 파일들에 나눠 줌 |
-| `db/migrate.js` | **예전 구조 data.db를 자동 변환** (아래) |
-| `db/seed.js` | **공모전 전용 파일.** `CONTESTS` 목록에 적고 서버를 다시 켜면 추가됨. 한 번 넣은 이름은 `app_settings`(`seed_contests`)에 기억 → 관리자 화면에서 지우거나 고쳐도 되살아나지 않음. 잘못 적은 항목은 서버 창에 이유를 알려 주고 건너뜀. 기본 공모전은 없음 (새 DB는 공모전 0개 → 적거나 관리자가 등록해야 모집글을 쓸 수 있음) |
+| `db/schema/01_account.sql` ~ `05_admin.sql` | 표 정의. **서버를 켤 때마다 번호 순서대로 실행** (`CREATE TABLE IF NOT EXISTS`라서 이미 있으면 그대로) |
+| `db/index.js` | MariaDB 접속(`mysql2`) · DB가 없으면 만들기 · 스키마 실행 · `seed.js`의 새 공모전 추가. `db.prepare(SQL).get/all/run(...)`(앞에 `await`) · `db.transaction(async () => …)()` 제공. `lib/data.js`가 받아서 `api/` 파일들에 나눠 줌 |
+| `db/seed.js` | **공모전 전용 파일.** `CONTESTS` 목록에 적고 서버를 다시 켜면 추가됨. 한 번 넣은 이름은 `app_settings`(`seed_contests`)에 기억 → 관리자 화면에서 지우거나 고쳐도 되살아나지 않음. 잘못 적은 항목은 서버 창에 이유를 알려 주고 건너뜀 |
+| `db/import-sqlite.js` | **예전 `data.db`(SQLite)의 내용을 MariaDB로 옮기는 도구** (아래). 한 번만 씀 |
 
-> 테스트용으로 다른 DB 파일을 쓰려면 환경변수 `DB_FILE` (예: `$env:DB_FILE="test.db"; node server.js`)
+> 테스트용으로 다른 DB를 쓰려면 환경변수 `DB_NAME` (예: `$env:DB_NAME="hwm_test"; node server.js`)
 
 ---
 
@@ -84,27 +100,42 @@ erDiagram
 
 ---
 
-## 예전 data.db 자동 변환 (`db/migrate.js`)
+## SQLite → MariaDB에서 바뀐 것
 
-서버를 켰을 때 `data.db`가 예전 구조(`posts.mem` 칸이 있음)면 자동으로:
-1. `data-backup-날짜.db`로 백업 (깃에 안 올라감)
-2. `data.db.new`에 새 구조를 만들고 옛 데이터를 복사
-3. 외래 키 · 무결성 검사 → 통과하면 `data.db`를 바꿈. **실패하면 data.db는 그대로**
+| SQLite (예전) | MariaDB (지금) | 이유 |
+|---|---|---|
+| 결과를 바로 받음 | **`await`로 기다림** (모든 DB 함수가 `async`) | DB가 따로 켜진 서버라 주고받는 시간이 있음. 기다리는 동안 다른 요청을 처리 |
+| 조건부 UNIQUE (`… WHERE st IN ('w','p','a')`) | `apps.active` · `invites.waiting` 칸 (진행 중이면 1, 아니면 NULL) + UNIQUE | MariaDB는 조건부 UNIQUE가 없음. NULL은 여러 개 있어도 되는 점을 이용 |
+| 한 번에 한 요청씩 처리 → 정원 검사가 자동으로 안전 | 합격 확인 · 초대 수락을 **트랜잭션 + `SELECT … FOR UPDATE`(모집글 줄 잠금)** 으로 묶음 | 이제 요청이 동시에 처리돼서, 두 명이 동시에 합류해도 정원을 넘지 않게 |
+| `INSERT OR IGNORE` · `INSERT OR REPLACE` · `ON CONFLICT … DO UPDATE` | `INSERT IGNORE` · `REPLACE INTO` · `ON DUPLICATE KEY UPDATE` | 문법 차이 |
+| `json_group_array` · `json_extract` | `GROUP_CONCAT` · `JSON_VALUE` | MariaDB 10.4 문법 |
+| 글자 종류 제한 없음 | `utf8mb4` (이모지 저장 가능) · `utf8mb4_bin` (대소문자 구분, SQLite와 같게) | 관리자 검색만 `LOWER(…) LIKE`로 대소문자 무시 |
+| 오류가 나면 HTML 오류 화면 | `middleware/error.js`가 JSON으로 안내. 버튼을 두 번 눌러 생긴 중복은 409 | 내부 내용(SQL)이 화면에 나가지 않게 |
 
-옮기지 않는 것: 예시 모집글과 그 기록, 없는 회원 · 없는 모집글을 가리키는 기록.
-예전 화면에 있던 공모전 4개(`migrate.js`의 `OLD_CONTESTS`)를 쓰는 글이 있으면 그 공모전을 만들어 연결. 그 밖의 이름은 **MTN → 첫 공모전** 순으로 연결. 서버 창에 무엇을 옮겼는지 줄 수가 찍힘.
+### `data.db`를 MariaDB로 옮기기 (`db/import-sqlite.js`)
 
-### 이 PC의 data.db 변환 결과 (2026-12-02)
-- 백업: `data-backup-2026-12-02-00-52-21.db`
-- 회원 3 · 공모전 4 · 모집글 8 → **3** (예시 5개 제외) · 지원 4 · 파일 2 · 채팅 3 · 신고 1 · 외래 키 오류 0
-- 6번 "3"(공모전 "12") · 7번 "sdfdsf"(공모전 "qkqajr") → MTN 공모전으로 연결
+XAMPP에서 MySQL을 켠 뒤 프로젝트 폴더에서 한 번:
 
-> ⚠️ **팀원도 이 가지를 받아 서버를 켜면 각자의 data.db가 자동으로 바뀜.** 예전 가지(main)로 돌아가면 서버가 새 구조를 못 읽으니, 그때는 백업 파일을 `data.db`로 바꿔 끼우기.
+```powershell
+node db/import-sqlite.js
+```
+
+- 번호(id)까지 그대로 옮겨서 모집글 · 팀채팅 · `uploads/` 파일 연결이 유지됨. 로그인 세션도 옮겨져서 로그인이 유지됨
+- MariaDB에 이미 회원이 있으면 멈춤 (두 번 실행해도 섞이지 않음). 다시 하려면 phpMyAdmin에서 `hangoutwithme` DB를 지우고 실행
+- 옮긴 뒤 표마다 줄 수를 비교해서 다르면 알려 줌. **`data.db`는 읽기만 하고 그대로 둠** → 백업으로 보관
+- 아주 예전 구조(`posts.mem` 칸이 있는 data.db)는 못 옮김. 그때 쓰던 자동 변환 코드(`db/migrate.js`)는 지움 (깃 기록에는 남아 있음)
+
+### 이 PC의 변환 결과 (2026-12-05)
+- 29개 표 모두 줄 수 같음: 회원 5 · 공모전 16 · 모집글 1 · 채팅 4 · 업로드 파일 1 · 신고 1 · 세션 4 …
+- `data.db`는 옮기기 전후 그대로
+
+> ⚠️ **팀원도 이 가지를 받으면** XAMPP의 MySQL을 켜고 `npm install`(mysql2) 후 서버를 켜야 함. 자기 `data.db`의 내용이 필요하면 `node db/import-sqlite.js`
 
 ---
 
 ## 표를 바꾸고 싶으면
 
 - **새 표 / 새 칸**: 해당 `db/schema/0N_….sql`에 추가. 새 표는 `CREATE TABLE IF NOT EXISTS`라 바로 생김
-- **이미 있는 표에 칸 추가**: SQLite는 `CREATE … IF NOT EXISTS`로 칸이 안 늘어나니 `db/index.js`에 `ALTER TABLE … ADD COLUMN`을 '칸이 없을 때만' 넣기
+- **이미 있는 표에 칸 추가**: `CREATE … IF NOT EXISTS`는 이미 있는 표를 안 바꾸니, phpMyAdmin이나 `ALTER TABLE … ADD COLUMN IF NOT EXISTS`로 추가 (MariaDB는 `IF NOT EXISTS`를 지원)
+- 글자 칸은 길이를 정해야 하는 곳(`PRIMARY KEY` · `UNIQUE` · 외래 키)은 `VARCHAR(길이)`, 나머지 긴 글은 `TEXT`
 - 같은 커밋에서 이 문서도 고치기

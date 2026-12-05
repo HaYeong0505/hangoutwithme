@@ -19,13 +19,13 @@ const adminBlocked = (req, u) => u && u.role === "admin" && !isLocal(req);
 
 // ===== 로그인 확인 미들웨어 =====
 // 정지·차단·휴면·탈퇴 상태가 되면 로그인해 있던 사람도 다음 요청부터 막힘 (code:'inactive')
-const viewer = req => { const u = req.session.uid && findUser(req.session.uid); return u && u.status === "active" && !adminBlocked(req, u) ? u : null; };
+const viewer = async req => { const u = req.session.uid && (await findUser(req.session.uid)); return u && u.status === "active" && !adminBlocked(req, u) ? u : null; };
 // requireUser = 로그인 안 했으면 401로 막고, 했으면 req.user에 회원 정보를 넣어서 다음으로 넘김
-const requireUser = (req, res, next) => {
-  const u = req.session.uid && findUser(req.session.uid);
+const requireUser = async (req, res, next) => {
+  const u = req.session.uid && (await findUser(req.session.uid));
   if (!u || adminBlocked(req, u)) return res.status(401).json({ error: "로그인이 필요해요." });
   if (u.status !== "active") return res.status(403).json({ error: "이용할 수 없는 계정 상태예요. 다시 로그인해 주세요.", code: "inactive" });
-  req.user = u; next();
+  req.user = u; return next();
 };
 // requireAdmin = 로그인 + 관리자인지까지 확인
 const requireAdmin = (req, res, next) => requireUser(req, res, () => {
@@ -34,16 +34,16 @@ const requireAdmin = (req, res, next) => requireUser(req, res, () => {
 });
 
 // 팀원(team_members 표: 팀장 + 합격 후 참여 · 초대 수락한 사람)만 그 팀의 내용을 보고 쓸 수 있음
-const isMember = (p, uid) => inTeam(p, uid);
+const isMember = async (p, uid) => (await inTeam(p, uid));
 // 팀 권한: 팀장(lead) / 수정 권한을 받은 팀원(editor = team_members.can_edit) / 일반 팀원
-const isEditor = (pid, uid) => !!db.prepare("SELECT 1 FROM team_members WHERE pid=? AND uid=? AND can_edit=1").get(pid, uid);
-const requireMember = (req, res, next) => requireUser(req, res, () => {
-  const p = findPost(+req.params.pid);
-  if (!p || !isMember(p, req.user.id)) return res.status(403).json({ error: "이 팀의 팀원만 이용할 수 있어요." });
+const isEditor = async (pid, uid) => !!(await db.prepare("SELECT 1 FROM team_members WHERE pid=? AND uid=? AND can_edit=1").get(pid, uid));
+const requireMember = (req, res, next) => requireUser(req, res, async () => {
+  const p = (await findPost(+req.params.pid));
+  if (!p || !(await isMember(p, req.user.id))) return res.status(403).json({ error: "이 팀의 팀원만 이용할 수 있어요." });
   req.team = p;
   req.lead = p.owner === req.user.id;
-  req.editor = req.lead || isEditor(p.id, req.user.id); // 팀장은 항상 수정 권한이 있음
-  next();
+  req.editor = req.lead || (await isEditor(p.id, req.user.id)); // 팀장은 항상 수정 권한이 있음
+  return next();
 });
 const deny = (res, msg) => res.status(403).json({ error: msg });
 

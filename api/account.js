@@ -18,7 +18,7 @@ const PW_MIN = 6, PW_MAX = 12; // 비밀번호 6~12자 (account.js의 PW_MIN · 
 const pwOk = pw => typeof pw === "string" && pw.length >= PW_MIN && pw.length <= PW_MAX;
 const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 // emailTaken(이메일, 내 아이디) = 다른 회원이 이미 쓰는 이메일인지 (대소문자 무시, 개인정보가 파기된 회원은 빼고)
-const emailTaken = (email, me = "") => !!db.prepare("SELECT 1 FROM users WHERE LOWER(email)=LOWER(?) AND id<>? AND status<>'purged'").get(email, me);
+const emailTaken = async (email, me = "") => !!(await db.prepare("SELECT 1 FROM users WHERE LOWER(email)=LOWER(?) AND id<>? AND status<>'purged'").get(email, me));
 // 회원가입: 입력 검사 → 아이디 · 이메일 중복 확인 → 비밀번호 암호화(bcrypt) → 저장 → 바로 로그인 상태로
 router.post("/api/signup", async (req, res) => {
   const b = req.body || {}, id = str(b.id, 40), pw = b.pw, name = str(b.name, 20), email = str(b.email, 100);
@@ -26,23 +26,23 @@ router.post("/api/signup", async (req, res) => {
   if (!ID_RE.test(id)) return res.status(400).json({ error: "아이디는 영문 · 숫자 4~16자로 해 주세요." });
   if (!pwOk(pw)) return res.status(400).json({ error: `비밀번호는 ${PW_MIN}~${PW_MAX}자로 해 주세요.` });
   if (!isEmail(email)) return res.status(400).json({ error: "이메일 주소를 확인해 주세요. (예: name@example.com)" });
-  if (db.prepare("SELECT 1 FROM users WHERE LOWER(id)=LOWER(?)").get(id)) return res.status(409).json({ error: "이미 사용 중인 ID예요." }); // Admin · ADMIN 처럼 대소문자만 다른 아이디도 막음
-  if (emailTaken(email)) return res.status(409).json({ error: "이미 가입된 이메일이에요." });
+  if ((await db.prepare("SELECT 1 FROM users WHERE LOWER(id)=LOWER(?)").get(id))) return res.status(409).json({ error: "이미 사용 중인 ID예요." }); // Admin · ADMIN 처럼 대소문자만 다른 아이디도 막음
+  if ((await emailTaken(email))) return res.status(409).json({ error: "이미 가입된 이메일이에요." });
   const hash = await bcrypt.hash(pw, 10);
-  const code = newCode(); // [초대] 고유 링크 코드
-  db.prepare("INSERT INTO users (id,name,email,hash,role,status,last_login,created_at,link_code) VALUES (?,?,?,?, 'user','active',?,?,?)")
-    .run(id, name, email, hash, now(), now(), code);
+  const code = (await newCode()); // [초대] 고유 링크 코드
+  (await db.prepare("INSERT INTO users (id,name,email,hash,role,status,last_login,created_at,link_code) VALUES (?,?,?,?, 'user','active',?,?,?)")
+    .run(id, name, email, hash, now(), now(), code));
   req.session.uid = id;
   res.json({ id, name, email, role: "user", code });
-  notify(id, "행아웃윗미에 오신 걸 환영해요! 🎉 마이페이지에서 프로필을 채우면 팀장이 나를 더 잘 알 수 있어요.", "#mypage"); // [메일] 🔔 환영 알림
+  (await notify(id, "행아웃윗미에 오신 걸 환영해요! 🎉 마이페이지에서 프로필을 채우면 팀장이 나를 더 잘 알 수 있어요.", "#mypage")); // [메일] 🔔 환영 알림
   sendMail(email, ...welcomeMail(name, id)); // [메일] 축하 메일 (기다리지 않음 → 메일이 느려도 가입은 바로 끝남)
 });
 
 // 로그인: 비밀번호 확인 → 정지·차단·탈퇴 상태 확인 (휴면이면 풀어 줌) → 세션에 아이디 저장
 router.post("/api/login", async (req, res) => {
   const { id, pw } = req.body;
-  sweep();
-  const u = findUser(id);
+  (await sweep());
+  const u = (await findUser(id));
   // 관리자 계정은 밖(터널 등)에서는 비밀번호를 확인하지도 않고 일반 오류로 거절
   // → 밖에서는 관리자 계정이 있는지, 비밀번호가 맞는지 알아낼 수 없음
   if (adminBlocked(req, u)) return res.status(401).json({ error: "ID 또는 비밀번호가 틀렸어요." });
@@ -56,7 +56,7 @@ router.post("/api/login", async (req, res) => {
   if (u.status === "suspended")
     return res.status(403).json({ error: `이용이 일시 정지된 계정이에요. (사유: ${u.reason || "운영 정책 위반"}, ${fmt(u.until)}에 해제)` });
   const wasDormant = u.status === "dormant";
-  db.prepare("UPDATE users SET status='active', reason=NULL, last_login=? WHERE id=?").run(now(), u.id);
+  (await db.prepare("UPDATE users SET status='active', reason=NULL, last_login=? WHERE id=?").run(now(), u.id));
   req.session.regenerate(err => {
     if (err) return res.status(500).json({ error: "로그인 처리 중 문제가 생겼어요." });
     req.session.uid = u.id;
@@ -65,14 +65,14 @@ router.post("/api/login", async (req, res) => {
 });
 
 // 지금 로그인한 사람 정보 (새로고침해도 로그인이 유지되게 화면이 처음에 부름)
-router.get("/api/me", (req, res) => {
-  const u = viewer(req);
+router.get("/api/me", async (req, res) => {
+  const u = (await viewer(req));
   if (!u) return res.status(401).json({ error: "로그인이 필요해요." });
   res.json(pub(u));
 });
 
 // 로그아웃: 세션 지우기
-router.post("/api/logout", (req, res) => req.session.destroy(() => res.json({ ok: true })));
+router.post("/api/logout", async (req, res) => req.session.destroy(() => res.json({ ok: true })));
 
 // 본인 탈퇴: 바로 지우지 않고 탈퇴 상태로 바꿈 (PURGE_DAYS 뒤 자동 파기)
 router.delete("/api/me", requireUser, async (req, res) => {
@@ -81,7 +81,7 @@ router.delete("/api/me", requireUser, async (req, res) => {
   const { pw } = req.body || {};
   if (!pw || !(await bcrypt.compare(pw, u.hash)))
     return res.status(401).json({ error: "비밀번호가 틀렸어요." });
-  withdraw(u.id, "본인 탈퇴");
+  (await withdraw(u.id, "본인 탈퇴"));
   req.session.destroy(() => res.json({ ok: true }));
 });
 
@@ -94,9 +94,9 @@ router.put("/api/me/info", requireUser, async (req, res) => {
   if (!name) return res.status(400).json({ error: "이름을 입력해 주세요." });
   if (!isEmail(email)) return res.status(400).json({ error: "이메일 주소를 확인해 주세요. (예: name@example.com)" });
   if (!pw || !(await bcrypt.compare(String(pw), req.user.hash))) return res.status(401).json({ error: "지금 비밀번호가 틀렸어요." });
-  if (email.toLowerCase() !== String(req.user.email || "").toLowerCase() && emailTaken(email, req.user.id)) return res.status(409).json({ error: "다른 회원이 이미 쓰는 이메일이에요." }); // [가입 검사] 이메일을 바꿀 때만 확인
-  db.prepare("UPDATE users SET name=?, email=? WHERE id=?").run(name, email, req.user.id);
-  res.json(pub(findUser(req.user.id)));
+  if (email.toLowerCase() !== String(req.user.email || "").toLowerCase() && (await emailTaken(email, req.user.id))) return res.status(409).json({ error: "다른 회원이 이미 쓰는 이메일이에요." }); // [가입 검사] 이메일을 바꿀 때만 확인
+  (await db.prepare("UPDATE users SET name=?, email=? WHERE id=?").run(name, email, req.user.id));
+  res.json(pub((await findUser(req.user.id))));
 });
 // 비밀번호 변경 {cur, pw} → 다른 기기의 로그인(세션)은 끊고, 지금 쓰는 기기는 그대로 + 🔔 알림
 router.post("/api/me/pw", requireUser, async (req, res) => {
@@ -104,9 +104,9 @@ router.post("/api/me/pw", requireUser, async (req, res) => {
   if (!cur || !(await bcrypt.compare(String(cur), req.user.hash))) return res.status(401).json({ error: "지금 비밀번호가 틀렸어요." });
   if (!pwOk(pw)) return res.status(400).json({ error: `새 비밀번호는 ${PW_MIN}~${PW_MAX}자로 해 주세요.` }); // [가입 검사] 가입할 때와 같은 규칙
   if (pw === cur) return res.status(400).json({ error: "지금과 다른 비밀번호로 해 주세요." });
-  db.prepare("UPDATE users SET hash=? WHERE id=?").run(await bcrypt.hash(pw, 10), req.user.id);
-  db.prepare("DELETE FROM sessions WHERE sid<>? AND json_extract(sess,'$.uid')=?").run(req.sessionID, req.user.id);
-  notify(req.user.id, "비밀번호가 바뀌었어요. 내가 바꾼 게 아니라면 바로 관리자에게 알려 주세요.", "");
+  (await db.prepare("UPDATE users SET hash=? WHERE id=?").run(await bcrypt.hash(pw, 10), req.user.id));
+  (await db.prepare("DELETE FROM sessions WHERE sid<>? AND JSON_VALUE(sess,'$.uid')=?").run(req.sessionID, req.user.id));
+  (await notify(req.user.id, "비밀번호가 바뀌었어요. 내가 바꾼 게 아니라면 바로 관리자에게 알려 주세요.", ""));
   res.json({ ok: true });
 });
 
@@ -143,22 +143,22 @@ const resetMail = (name, code) => ["[행아웃윗미] 비밀번호 찾기 인증
   mailBox("비밀번호 찾기 인증 코드", `<p><b>${escHtml(name)}</b>님, 아래 6자리 코드를 <b>${RESET_MIN}분 안에</b> 사이트의 '인증 코드' 칸에 입력해 주세요.</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px;margin:16px 0">${code}</p><p>코드를 ${RESET_TRIES}번 틀리면 없어져서 다시 받아야 해요.</p>`)];
 
 // 아이디 찾기 {email} → 그 이메일로 가입된 아이디들을 메일로 보냄
-router.post("/api/find-id", (req, res) => {
+router.post("/api/find-id", async (req, res) => {
   if (!mailer) return mailOff(res);
   const email = str((req.body || {}).email, 100);
   if (!isEmail(email)) return res.status(400).json({ error: "이메일 주소를 확인해 주세요. (예: name@example.com)" });
   if (tooSoon("id|" + email.toLowerCase())) return slowDown(res);
-  const us = db.prepare("SELECT * FROM users WHERE LOWER(email)=LOWER(?)").all(email).filter(findable);
+  const us = (await db.prepare("SELECT * FROM users WHERE LOWER(email)=LOWER(?)").all(email)).filter(findable);
   if (us.length) sendMail(us[0].email, ...findIdMail(us.map(u => u.id))); // 입력한 글자가 아니라 가입할 때 저장한 주소로. 기다리지 않음 (있든 없든 답이 같은 속도로 가게)
   res.json({ ok: true });
 });
 // 비밀번호 찾기 ① {id, email} → 둘이 맞으면 6자리 코드를 메일로 (예전 코드는 없어짐)
-router.post("/api/pw-reset/request", (req, res) => {
+router.post("/api/pw-reset/request", async (req, res) => {
   if (!mailer) return mailOff(res);
   const b = req.body || {}, id = str(b.id, 40), email = str(b.email, 100);
   if (!id || !isEmail(email)) return res.status(400).json({ error: "아이디와 가입한 이메일을 입력해 주세요." });
   if (tooSoon("pw|" + id.toLowerCase() + "|" + email.toLowerCase())) return slowDown(res); // 이메일을 잘못 쳤으면 바로 다시 할 수 있게 아이디+이메일로
-  const u = findUser(id);
+  const u = (await findUser(id));
   if (findable(u) && String(u.email || "").toLowerCase() === email.toLowerCase()) {
     const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
     RESETS.set(u.id, { hash: sha(code), exp: Date.now() + RESET_MIN * 60 * 1000, tries: 0 });
@@ -177,11 +177,11 @@ router.post("/api/pw-reset/confirm", async (req, res) => {
     return res.status(400).json({ error: `인증 코드가 틀렸어요. (${RESET_TRIES - r.tries}번 남음)` });
   }
   RESETS.delete(id); // 한 번 쓴 코드는 없앰
-  const u = findUser(id);
+  const u = (await findUser(id));
   if (!findable(u)) return gone(); // 코드를 받은 뒤에 정지 · 탈퇴된 경우
-  db.prepare("UPDATE users SET hash=? WHERE id=?").run(await bcrypt.hash(pw, 10), u.id);
-  db.prepare("DELETE FROM sessions WHERE json_extract(sess,'$.uid')=?").run(u.id); // 혹시 누가 들어와 있었다면 쫓겨나게
-  notify(u.id, "비밀번호 찾기로 비밀번호가 바뀌었어요. 내가 한 게 아니라면 바로 관리자에게 알려 주세요.", "");
+  (await db.prepare("UPDATE users SET hash=? WHERE id=?").run(await bcrypt.hash(pw, 10), u.id));
+  (await db.prepare("DELETE FROM sessions WHERE JSON_VALUE(sess,'$.uid')=?").run(u.id)); // 혹시 누가 들어와 있었다면 쫓겨나게
+  (await notify(u.id, "비밀번호 찾기로 비밀번호가 바뀌었어요. 내가 한 게 아니라면 바로 관리자에게 알려 주세요.", ""));
   res.json({ ok: true });
 });
 

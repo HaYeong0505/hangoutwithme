@@ -1,13 +1,17 @@
 # 행아웃윗미
 
 공모전에 같이 나갈 팀원을 찾고, 팀이 꾸려지면 팀채팅으로 협업하는 학교 프로젝트예요.
-Node.js(Express) 서버 하나가 화면 파일과 API를 함께 제공하고, 데이터는 SQLite 파일(`data.db`)에 저장돼요.
+Node.js(Express) 서버 하나가 화면 파일과 API를 함께 제공하고, 데이터는 XAMPP의 MariaDB(MySQL)에 저장돼요.
 
 !!작업방법은 WIKI에 있어요 읽고 작업해주세요
 
 ## 처음 실행하기
 
-[Node.js](https://nodejs.org) 20.12 이상이 필요해요. (메일 설정 파일 `.env`를 읽는 기능이 20.12부터 있어요)
+- [Node.js](https://nodejs.org) 20.12 이상 (설정 파일 `.env`를 읽는 기능이 20.12부터 있어요)
+- [XAMPP](https://www.apachefriends.org) (안에 든 MariaDB를 DB로 써요)
+
+1. **XAMPP 제어판에서 MySQL을 Start** 하세요. (Apache는 켜지 않아도 돼요)
+2. 프로젝트 폴더에서:
 
 ```powershell
 npm install
@@ -19,10 +23,17 @@ npm start
 
 브라우저에서 <http://localhost:3000> 으로 접속하세요.
 
-처음 실행하면 `data.db`와 `uploads` 폴더가 자동으로 만들어지고, 기본 공모전 몇 개와 관리자 계정이 들어가요. 모집글은 없는 상태로 시작해요.
+처음 실행하면 MariaDB에 `hangoutwithme` DB와 표가 자동으로 만들어지고, 공모전 목록과 관리자 계정이 들어가요. `uploads` 폴더도 자동으로 생겨요.
+MySQL을 켜지 않고 서버를 켜면 "MySQL을 Start 했는지 확인해 주세요"라고 나오고 꺼져요.
 
-`git pull`로 새 코드를 받은 뒤에는 `npm install`을 한 번 더 해 주세요. (새로 쓰는 라이브러리가 생겼을 수 있어요. 예: 메일 보내기 `nodemailer`)
+`git pull`로 새 코드를 받은 뒤에는 `npm install`을 한 번 더 해 주세요. (새로 쓰는 라이브러리가 생겼을 수 있어요. 예: DB 연결 `mysql2`, 메일 `nodemailer`)
 회원·채팅 같은 다른 사람의 데이터는 GitHub에 올라가지 않으니까 각자 빈 상태에서 시작해요.
+
+예전에 쓰던 `data.db`(SQLite)의 내용을 MariaDB로 옮기려면 MySQL을 켠 뒤 한 번 실행하세요. ([docs/db-design.md](docs/db-design.md))
+
+```powershell
+node db/import-sqlite.js
+```
 
 ## 관리자 계정
 
@@ -32,7 +43,7 @@ npm start
 | 비밀번호 | `1` (환경변수 `ADMIN_PW`로 바꿀 수 있어요) |
 
 - 관리자는 **서버를 켠 PC에서 `http://localhost:3000`으로 접속할 때만** 로그인할 수 있어요. 터널 주소나 다른 PC에서는 로그인되지 않아요.
-- 관리자 계정은 DB에 관리자가 한 명도 없을 때만 자동으로 만들어져요. 이미 만들어진 뒤에 `ADMIN_PW`를 바꿔도 비밀번호는 바뀌지 않아요. 바꾸려면 서버를 끄고 `data.db`를 지운 뒤 다시 켜세요. 모든 데이터가 지워져요.
+- 관리자 계정은 DB에 관리자가 한 명도 없을 때만 자동으로 만들어져요. 이미 만들어진 뒤에 `ADMIN_PW`를 바꿔도 비밀번호는 바뀌지 않아요. 바꾸려면 서버를 끄고 phpMyAdmin에서 `hangoutwithme` DB를 지운 뒤 다시 켜세요. 모든 데이터가 지워져요.
 
 비밀번호를 정해서 켜려면 이렇게 하세요 (PowerShell):
 
@@ -46,7 +57,12 @@ $env:ADMIN_PW="원하는비밀번호"; npm start
 |---|---|---|
 | `PORT` | `3000` | 서버 포트 |
 | `ADMIN_PW` | `1` | 처음 만들어지는 관리자 계정의 비밀번호 |
-| `SESSION_SECRET` | 자동 생성 | 로그인 쿠키 서명 키. 없으면 처음 실행할 때 무작위로 만들어 `data.db`에 보관해요 |
+| `SESSION_SECRET` | 자동 생성 | 로그인 쿠키 서명 키. 없으면 처음 실행할 때 무작위로 만들어 DB(`app_settings` 표)에 보관해요 |
+| `DB_HOST` · `DB_PORT` | `127.0.0.1` · `3306` | MariaDB 주소 · 포트 |
+| `DB_USER` · `DB_PASSWORD` | `root` · (비어 있음) | MariaDB 접속 계정 (XAMPP 기본값) |
+| `DB_NAME` | `hangoutwithme` | DB 이름 (없으면 서버가 만들어요) |
+
+모두 `.env` 파일에 `이름=값`으로 적어도 돼요.
 
 ## 메일 보내기 설정 (선택)
 
@@ -81,9 +97,9 @@ cloudflared tunnel --url http://localhost:3000
 |---|---|
 | `server.js` | 서버 시작: 설정 · 웹 서버 만들기 · API 연결 · 서버 켜기 |
 | `lib/` | 서버 공통 코드: 설정 · 도우미 · 메일 · DB 도우미 · 시작 작업 |
-| `middleware/` | 미들웨어: 로그인 세션 · 로그인/권한 확인 · 파일 받기 · 화면 파일 공개 |
+| `middleware/` | 미들웨어: 로그인 세션 · 로그인/권한 확인 · 파일 받기 · 화면 파일 공개 · 오류 처리 |
 | `api/` | 기능별 API (회원, 모집글, 지원, 프로필, 후기, 공지·알림, 신고, 팀채팅, 초대, 공모전, 대시보드, 관리자) |
-| `db/` | DB 열기 · 표 정의(`schema/`) · 공모전 목록(`seed.js`) |
+| `db/` | MariaDB 접속 · 표 정의(`schema/`) · 공모전 목록(`seed.js`) · 예전 data.db 옮기기(`import-sqlite.js`) |
 | `index.html` | 화면 뼈대 |
 | `css/style.css` | 스타일 |
 | `js/util.js` | 공통 도우미 함수 |
@@ -95,9 +111,10 @@ cloudflared tunnel --url http://localhost:3000
 | `js/actions.js` | 버튼 동작과 서버 요청 |
 | `js/main.js` | 화면 그리기와 이벤트 연결 (마지막에 불러와요) |
 
-GitHub에 올리지 않는 것: `node_modules/`, `data.db`, `uploads/` (`.gitignore` 참고)
+GitHub에 올리지 않는 것: `node_modules/`, `.env`, `data.db`(예전 SQLite 파일), `uploads/` (`.gitignore` 참고)
 
 ## 데이터 백업과 초기화
 
-- **백업:** 서버를 끄고 `data.db`와 `uploads` 폴더를 함께 복사해 두세요.
-- **초기화:** 서버를 끄고 `data.db`와 `uploads` 폴더를 지운 뒤 다시 켜세요.
+- **백업:** phpMyAdmin → `hangoutwithme` → **내보내기**로 `.sql` 파일을 받고, `uploads` 폴더도 함께 복사해 두세요.
+  또는 명령으로: `C:\xampp\mysql\bin\mysqldump.exe -u root hangoutwithme > backup.sql`
+- **초기화:** 서버를 끄고 phpMyAdmin에서 `hangoutwithme` DB를 지우고 `uploads` 폴더도 지운 뒤 다시 켜세요.
