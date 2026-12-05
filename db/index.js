@@ -77,7 +77,14 @@ async function createSchema() {
   // utf8mb4_bin: 대소문자를 구분 (SQLite 때처럼 "Admin"과 "admin"을 다른 글자로 봄)
   await c.query(`CREATE DATABASE IF NOT EXISTS \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`);
   await c.end();
-  for (const s of schemaStatements()) await pool.query(s);
+  for (const s of schemaStatements()) {
+    try { await pool.query(s); }
+    catch (e) {
+      // 예전 DB에 같은 이메일을 쓰는 회원이 둘 이상이면 중복 금지를 걸 수 없음 → 무엇을 고칠지 알려 줌
+      if (e.code === "ER_DUP_ENTRY" && e.message.includes("users_email")) e.message = `같은 이메일을 쓰는 회원이 둘 이상이에요. phpMyAdmin에서 ${database} DB의 users 표에서 겹치는 email을 고친 뒤 다시 켜 주세요. [${e.sqlMessage}]`;
+      throw e;
+    }
+  }
 }
 
 // init() = 표 만들기 → seed.js의 새 공모전 넣기 (서버를 켤 때 한 번)

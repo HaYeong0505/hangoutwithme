@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>행아웃윗미 개념 데이터 모델</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* VOICE: 엔지니어링 데이터시트 — 개념 → 논리 → 물리 세 장 중 첫 장. 업무를 모르는 사람도 읽히게
+   IDEA: 설계 회의 화이트보드를 정리한 한 장 (Chen 표기: 엔터티 상자 + 관계 마름모)
+   PICTURE: 회원과 모집글(팀) 두 기둥 사이에 놓인 관계 마름모들
+   COLOUR and TYPE: 코발트 띠 #1240e0 · 흰 바탕 · 옅은 #eef2ff 마름모 / 밤 #0a0d18. Space Grotesk + Noto Sans KR
+   LAYOUT: 1240px 띠. 그림 하나 크게 → 엔터티 · 관계 정의 → 논리 · 물리 모델과의 대응표 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#111318,#e6e9f5);--mute:light-dark(#5b6170,#9aa1b8);--line:light-dark(#2a2f3a,#aab2cc);--rule:light-dark(#d9deea,#262c42);--zone:light-dark(#eef2ff,#121831);--card:light-dark(#ffffff,#0f1424);--cob:light-dark(#1240e0,#5b7cff);--soft:light-dark(#f6f7fb,#0d1120)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.in{max-width:1240px;margin:0 auto}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.strip{background:var(--cob);color:#fff;padding:clamp(28px,4vw,48px) max(5vw,16px)}
+.strip h1{font:600 clamp(30px,4.4vw,48px)/1.08 "Space Grotesk","Noto Sans KR",sans-serif;margin:0 0 10px;text-wrap:balance}
+.strip p{margin:0;max-width:72ch;opacity:.92}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:rgba(255,255,255,.35);margin-top:26px;border:1px solid rgba(255,255,255,.35)}
+.nums div{background:var(--cob);padding:12px 16px}.nums b{display:block;font:600 30px/1.1 "Space Grotesk",sans-serif}.nums span{font-size:14px;opacity:.9}
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;margin-top:18px}.toc a{color:#fff}
+h2{font:700 clamp(22px,2.6vw,28px)/1.2 "Noto Sans KR",sans-serif;margin:0 0 6px}
+.lead{color:var(--mute);margin:0 0 18px;max-width:78ch}
+.legend{display:flex;flex-wrap:wrap;gap:10px 28px;font-size:14px;margin-bottom:12px;align-items:center}.legend svg{width:64px;height:30px;vertical-align:middle;color:var(--line)}
+figure.erd{margin:0}.erd .bar{display:flex;justify-content:flex-end;margin-bottom:8px}
+.erd .scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:4px;background:var(--soft)}
+.erd svg{display:block;color:var(--line)}.erd.fit svg{width:100%!important;height:auto!important}
+figcaption{color:var(--mute);font-size:14px;margin-top:8px;max-width:90ch}
+button{font:500 14px "Noto Sans KR",sans-serif;min-height:40px;padding:0 14px;border:1px solid var(--cob);background:var(--bg);color:var(--cob);border-radius:4px;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--cob);outline-offset:2px}
+.ln{stroke:currentColor;stroke-width:1.4;fill:none}
+.en rect{fill:var(--card);stroke:var(--cob);stroke-width:2.2}.en text{font:700 15px "Noto Sans KR",sans-serif;fill:var(--ink)}.en .sub{font:400 11px "Noto Sans KR",sans-serif;fill:var(--mute)}
+.en.main rect{fill:var(--cob)}.en.main text{fill:#fff}.en.main .sub{fill:#dfe6ff}
+.rl polygon{fill:var(--zone);stroke:currentColor;stroke-width:1.4}.rl text{font:500 12.5px "Noto Sans KR",sans-serif;fill:var(--ink)}
+.cd{font:600 13px "Space Grotesk",sans-serif;fill:var(--cob);paint-order:stroke;stroke:var(--soft);stroke-width:4px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{background:var(--zone);font-weight:700;white-space:nowrap}code{font:12.5px ui-monospace,Consolas,monospace;color:var(--mute);overflow-wrap:anywhere}
+.kind{font:600 13px "Space Grotesk",sans-serif;color:var(--cob);white-space:nowrap}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.notes div{border-top:3px solid var(--cob);background:var(--zone);padding:12px 16px}.notes b{display:block;margin-bottom:4px}
+.scroll{overflow-x:auto}html{scroll-padding-top:20px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header class="strip"><div class="in">
+<h1>행아웃윗미 개념 데이터 모델 (CDM)</h1>
+<p>서비스가 다루는 큰 개념과 그 사이의 관계만 그린 모델입니다. 속성 · 키 · 테이블은 빼고, 다대다(M:N) 관계도 풀지 않고 그대로 둡니다. 논리 모델(LDM) · 물리 모델(PDM)의 출발점입니다.</p>
+<div class="nums"><div><b>9</b><span>엔터티</span></div><div><b>17</b><span>관계</span></div><div><b id="nmn">–</b><span>다대다(M:N) 관계</span></div></div>
+<nav class="toc" aria-label="목차"><a href="#fig">개념도</a><a href="#ents">엔터티 정의</a><a href="#map">관계 → 논리 · 물리 대응</a><a href="#notes">읽는 법</a></nav>
+</div></header>
+
+<section class="band" id="fig"><div class="in">
+<h2>회원과 팀(모집글) 사이의 다섯 가지 관계가 서비스의 중심</h2>
+<p class="lead">회원은 팀을 열고(팀장), 지원하고, 초대받고, 팀원이 되고, 찜합니다. 팀은 하나의 공모전을 대상으로 하고, 직무를 모집하며, 팀 활동 기록을 담습니다.</p>
+<div class="legend" id="lg"></div>
+<figure class="erd"></figure>
+</div></section>
+
+<section class="band" id="ents" style="background:var(--zone)"><div class="in">
+<h2>엔터티 정의</h2>
+<table class="stack"><thead><tr><th>엔터티</th><th>뜻</th><th>예</th></tr></thead><tbody id="etab"></tbody></table>
+</div></section>
+
+<section class="band" id="map"><div class="in">
+<h2>관계 → 논리 · 물리 모델 대응</h2>
+<p class="lead">개념 모델의 관계가 논리 모델에서 어떻게 풀렸고, 실제 어떤 테이블 · 컬럼이 되었는지입니다. 다대다 관계는 모두 따로 엔터티(테이블)로 풀렸습니다.</p>
+<table class="stack"><thead><tr><th>관계</th><th>엔터티</th><th>종류</th><th>논리 모델 (LDM)</th><th>물리 모델 (PDM)</th></tr></thead><tbody id="rtab"></tbody></table>
+</div></section>
+
+<section class="band" id="notes" style="padding-top:0"><div class="in">
+<h2>읽는 법</h2>
+<div class="notes">
+<div><b>모집글 = 팀</b>모집 공고 하나가 곧 팀 하나입니다. 팀원 · 팀채팅이 모두 모집글에 매달립니다.</div>
+<div><b>관리자도 회원</b>관리자는 따로 엔터티가 아니라 역할이 '관리자'인 회원입니다. 사이트 공지를 쓰고, 신고를 처리합니다.</div>
+<div><b>직무는 개념상 엔터티</b>기획 · 디자인 같은 직무는 공모전 · 모집글 · 팀원이 함께 쓰는 개념이라 엔터티로 그렸습니다. 실제 DB에는 직무 목록 테이블 없이 직무 이름 글자로 저장합니다.</div>
+<div><b>팀 활동 기록은 묶음</b>팀 공지 · 채팅 · 자료 · 투표 · 일정 · 가능 시간 · 첨부파일은 성격이 같아(팀에 속하고 팀원이 작성) 개념 모델에서는 하나로 묶었습니다. 논리 모델에서는 9개 엔터티로 나뉩니다.</div>
+<div><b>신고 대상은 여러 가지</b>신고는 모집글 · 회원 · 채팅 메시지 중 하나를 가리킵니다. 대상이 바뀌는 관계라 그림에는 신고한 회원과의 관계만 그렸습니다.</div>
+<div><b>세 모델의 관계</b>개념(무엇을 다루나) → 논리(어떤 속성 · 키로 나누나, M:N 해소) → 물리(MariaDB의 테이블 · 타입 · 인덱스) 순서로 구체화됩니다.</div>
+</div>
+</div></section>
+
+<script>
+{
+/* ---------- 엔터티: [이름, 부제, x, y, 중심?, 뜻, 예] ---------- */
+const EW=150,EH=56,DW=124,DH=60;
+const N={
+user:["회원","관리자 포함",420,450,1,"서비스에 가입한 사람. 역할이 '관리자'인 회원이 운영을 맡음","김팀장, 이팀원, admin"],
+post:["모집글 (팀)","",880,450,1,"공모전에 나갈 팀원 모집 공고이자 팀 그 자체","'챌린지 메이커스' 팀"],
+prof:["프로필","",130,130,0,"회원의 소속 · 수상 · 경력 · 포트폴리오 · 사진","한국대 디자인학과, 해커톤 대상"],
+noti:["알림","",130,330,0,"회원에게 오는 🔔 알림","'합격했어요', '팀 초대가 왔어요'"],
+rep:["신고","",130,600,0,"모집글 · 회원 · 채팅 메시지에 대한 신고와 처리 결과","스팸 홍보 모집글 신고"],
+nt:["사이트 공지","",130,830,0,"모든 방문자에게 보이는 📢 공지","12월 서버 점검 안내"],
+contest:["공모전","",1220,250,0,"관리자가 등록한 주요공모전","2027 서울대 드론 미션 챌린지"],
+role:["직무","",1220,650,0,"팀에서 맡는 역할 분야","기획, 디자인, 프론트, 영상"],
+act:["팀 활동 기록","공지·채팅·자료·투표·일정",880,800,0,"팀채팅에 쌓이는 협업 기록 (파일 포함)","'중간 점검' 일정, 회의 요일 투표"]};
+/* ---------- 관계: [이름, x, y, [엔터티, 카디널리티]...] ---------- */
+const R=[
+["가진다",260,230,["user","1"],["prof","1"],"1:1","프로필 (회원ID가 식별자)","profiles.uid"],
+["받는다",260,380,["user","1"],["noti","N"],"1:N","알림.회원ID","notis.uid"],
+["신고한다",260,540,["user","1"],["rep","N"],"1:N","신고.신고회원ID (대상은 유형 + ID)","reports.reporter · ttype · tid"],
+["작성한다",130,710,["user","1"],["nt","N"],"1:N","사이트공지.작성관리자ID","notices.uid"],
+["읽는다",290,770,["user","M"],["nt","N"],"M:N","공지읽음 엔터티","notice_reads"],
+["등록을 요청한다",420,220,["user","M"],["contest","N"],"M:N","공모전등록요청 엔터티","contest_reqs"],
+["팀장으로 연다",650,270,["user","1"],["post","N"],"1:N","모집글.팀장회원ID","posts.owner"],
+["지원한다",650,360,["user","M"],["post","N"],"M:N","지원 엔터티 (지원상태 · 희망직무 · 자기소개)","apps"],
+["팀원으로 참여한다",650,450,["user","M"],["post","N"],"M:N","팀원 + 팀원직무 엔터티","team_members · member_roles"],
+["초대받는다",650,540,["user","M"],["post","N"],"M:N","초대 엔터티 (보낸 회원 · 받는 회원)","invites"],
+["찜한다",650,630,["user","M"],["post","N"],"M:N","찜 엔터티","bookmarks"],
+["후기를 남긴다",420,650,["user","M"],["user","N"],"M:N","후기 엔터티 (같은 팀 팀원끼리, 별점)","reviews"],
+["대상이다",1050,350,["contest","1"],["post","N"],"1:N","모집글.공모전번호","posts.contest_id"],
+["모집한다",1050,550,["post","M"],["role","N"],"M:N","모집직무 엔터티 (인원 · 충원완료)","post_roles"],
+["참여 가능하다",1220,450,["contest","M"],["role","N"],"M:N","공모전.참여가능직군 (다중값 속성)","contests.roles (JSON)"],
+["담는다",880,640,["post","1"],["act","N"],"1:N","팀공지 · 채팅메시지 · 자료 · 투표 · 일정 · 가능시간 · 첨부파일 …의 모집글번호","team_* · files 의 pid"],
+["작성한다",650,780,["user","1"],["act","N"],"1:N","각 기록의 작성회원ID (투표선택 · 메시지확인 · 읽음위치 포함)","team_* · files 의 uid"]];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const W=1360,H=900;
+// 엔터티 테두리까지 거리 (방향 u)
+const edge=(u)=>Math.min(EW/2/Math.abs(u[0]||1e-9),EH/2/Math.abs(u[1]||1e-9));
+let lines="",cards="",dias="";
+for(const r of R){
+  const [nm,x,y,...ends]=r;
+  const self=ends[0][0]===ends[1][0];
+  ends.slice(0,2).forEach(([k,c],i)=>{
+    const e=N[k];let ex=e[2],ey=e[3];
+    if(self){ex+= i? 35:-35;ey+=EH/2;}               // 자기 관계: 상자 아래 두 점에서 출발
+    const dx=x-ex,dy=y-ey,L=Math.hypot(dx,dy),u=[dx/L,dy/L];
+    const tx=self?(i?x+DW/2:x-DW/2):x,ty=self?y:y;
+    lines+=`<line class="ln" x1="${ex}" y1="${ey}" x2="${tx}" y2="${ty}"/>`;
+    // 카디널리티 글자는 마름모 바로 바깥, 그 엔터티 쪽 선 옆에 (엔터티 주변에 글자가 몰리지 않게)
+    const lx=tx-ex,ly=ty-ey,LL=Math.hypot(lx,ly),v=[lx/LL,ly/LL];
+    const td=self?10:1/(Math.abs(v[0])/(DW/2)+Math.abs(v[1])/(DH/2))+12;
+    const px=tx-v[0]*td,py=ty-v[1]*td,nx=-v[1],ny=v[0];
+    lines+=`<text class="cd" x="${px+nx*9}" y="${py+ny*9+4}" text-anchor="middle">${c}</text>`;
+  });
+  dias+=`<g class="rl"><polygon points="${x},${y-DH/2} ${x+DW/2},${y} ${x},${y+DH/2} ${x-DW/2},${y}"/>`+
+    (nm.length>6?`<text x="${x}" y="${y-2}" text-anchor="middle">${esc(nm.slice(0,nm.lastIndexOf(" ")>0?nm.lastIndexOf(" "):5))}</text><text x="${x}" y="${y+14}" text-anchor="middle">${esc(nm.slice((nm.lastIndexOf(" ")>0?nm.lastIndexOf(" "):5)).trim())}</text>`:`<text x="${x}" y="${y+4}" text-anchor="middle">${esc(nm)}</text>`)+"</g>";
+}
+for(const [k,e] of Object.entries(N)){
+  const[nm,sub,x,y,main]=e;
+  cards+=`<g class="en${main?" main":""}"><rect x="${x-EW/2}" y="${y-EH/2}" width="${EW}" height="${EH}" rx="3"/><text x="${x}" y="${y+(sub?-1:5)}" text-anchor="middle">${esc(nm)}</text>${sub?`<text class="sub" x="${x}" y="${y+16}" text-anchor="middle">${esc(sub)}</text>`:""}</g>`;
+}
+const cap="개념 데이터 모델 (Chen 표기). 사각형은 엔터티, 마름모는 관계, 선 옆 1 · N · M은 한쪽에 몇 개가 붙는지입니다.";
+const f=document.querySelector("figure.erd");
+f.innerHTML=`<div class="bar"><button type="button" aria-pressed="false">화면에 맞추기</button></div><div class="scroll"><svg role="img" aria-label="${esc(cap)} 엔터티: ${Object.values(N).map(e=>e[0]).join(", ")}" viewBox="0 0 ${W} ${H}" style="width:${W}px;height:${H}px">${lines}${dias}${cards}</svg></div><figcaption>${esc(cap)}</figcaption>`;
+const b=f.querySelector("button"),set=on=>{f.classList.toggle("fit",on);b.setAttribute("aria-pressed",on);b.textContent=on?"실제 크기로":"화면에 맞추기"};
+b.addEventListener("click",()=>set(!f.classList.contains("fit")));if(innerWidth<W*0.85)set(true);
+document.getElementById("lg").innerHTML=`<span><svg viewBox="0 0 64 30" aria-hidden="true"><rect x="4" y="4" width="56" height="22" rx="2" style="fill:var(--card);stroke:var(--cob);stroke-width:2"/></svg> 엔터티</span><span><svg viewBox="0 0 64 30" aria-hidden="true"><polygon points="32,3 60,15 32,27 4,15" style="fill:var(--zone);stroke:currentColor;stroke-width:1.4"/></svg> 관계</span><span><b style="color:var(--cob);font-family:'Space Grotesk'">1 · N · M</b> 카디널리티 (1:N = 한쪽 하나에 여러 개, M:N = 서로 여러 개)</span><span><svg viewBox="0 0 64 30" aria-hidden="true"><rect x="4" y="4" width="56" height="22" rx="2" style="fill:var(--cob)"/></svg> 중심 엔터티</span>`;
+document.getElementById("etab").innerHTML=Object.values(N).map(e=>`<tr><td><b>${esc(e[0])}</b></td><td>${esc(e[5])}</td><td>${esc(e[6])}</td></tr>`).join("");
+document.getElementById("rtab").innerHTML=R.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(N[r[3][0]][0])} – ${esc(N[r[4][0]][0])}</td><td class="kind">${r[5]}</td><td>${esc(r[6])}</td><td><code>${esc(r[7])}</code></td></tr>`).join("");
+document.getElementById("nmn").textContent=R.filter(r=>r[5]==="M:N").length;
+}
+</script>
+</body>
+</html>

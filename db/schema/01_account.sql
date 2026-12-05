@@ -19,6 +19,13 @@ CREATE TABLE IF NOT EXISTS users (
   link_code    VARCHAR(16)  UNIQUE                   -- [초대] 고유 링크 8글자
 );
 
+-- [이메일 중복 금지] 같은 이메일(대소문자 무시)로 두 명이 가입할 수 없게 DB가 막음
+--   email_key = 소문자 이메일. 이메일이 없거나 파기한 회원은 NULL (NULL은 여러 개 있어도 됨)
+--   이미 있는 users 표에도 적용되도록 CREATE TABLE과 따로 씀
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_key VARCHAR(100) AS (IF(email = '' OR status = 'purged', NULL, LOWER(email))) PERSISTENT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users (email_key);
+
 CREATE TABLE IF NOT EXISTS profiles (
   uid        VARCHAR(40) NOT NULL PRIMARY KEY,
   aff        VARCHAR(100) NOT NULL DEFAULT '',       -- 소속

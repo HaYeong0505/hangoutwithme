@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>행아웃윗미 논리 데이터 모델</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* VOICE: 엔지니어링 데이터시트 — 정확하고 조용함. 발표 자료로 띄워도 읽히는 밀도
+   IDEA: DB 설계서 한 묶음 (표지 띠 → 표기법 → 주제영역별 ERD 3장 → 엔터티 정의서 → 관계 정의서)
+   PICTURE: 손으로 그린 정보공학(IE, 까마귀발) 표기 ERD. 모집글이 중심, 회원이 왼쪽
+   COLOUR and TYPE: 코발트 띠 #1240e0 · 흰 바탕 · 검정 글자 · 옅은 #eef2ff 구역 / 밤 #0a0d18. Space Grotesk + Noto Sans KR
+   LAYOUT: 1240px 안의 띠들. 그림은 실제 크기로 그리고 좁으면 가로 스크롤 (맞추기 버튼) */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#111318,#e6e9f5);--mute:light-dark(#5b6170,#9aa1b8);--line:light-dark(#2a2f3a,#aab2cc);--rule:light-dark(#d9deea,#262c42);--zone:light-dark(#eef2ff,#121831);--card:light-dark(#ffffff,#0f1424);--cob:light-dark(#1240e0,#3d63ff);--soft:light-dark(#f6f7fb,#0d1120)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.in{max-width:1240px;margin:0 auto}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.strip{background:var(--cob);color:#fff;padding:clamp(28px,4vw,48px) max(5vw,16px)}
+.strip h1{font:600 clamp(30px,4.4vw,48px)/1.08 "Space Grotesk","Noto Sans KR",sans-serif;margin:0 0 10px;text-wrap:balance}
+.strip p{margin:0;max-width:70ch;opacity:.92}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:rgba(255,255,255,.35);margin-top:26px;border:1px solid rgba(255,255,255,.35)}
+.nums div{background:var(--cob);padding:12px 16px}.nums b{display:block;font:600 30px/1.1 "Space Grotesk",sans-serif}.nums span{font-size:14px;opacity:.9}
+h2{font:700 clamp(22px,2.6vw,28px)/1.2 "Noto Sans KR",sans-serif;margin:0 0 6px}
+.lead{color:var(--mute);margin:0 0 18px;max-width:75ch}
+.toc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;margin-top:18px}.toc a{color:#fff}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;background:var(--zone);padding:16px;border-radius:4px}
+.legend figure{margin:0;display:flex;gap:12px;align-items:center;font-size:14px}.legend svg{flex:none;width:96px;height:36px;color:var(--line)}
+figure.erd{margin:0}
+.erd .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.erd .scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:4px;background:var(--soft)}
+.erd svg{display:block;color:var(--line)}
+.erd.fit svg{width:100%!important;height:auto!important}
+figcaption{color:var(--mute);font-size:14px;margin-top:8px;max-width:90ch}
+button{font:500 14px "Noto Sans KR",sans-serif;min-height:40px;padding:0 14px;border:1px solid var(--cob);background:var(--bg);color:var(--cob);border-radius:4px;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--cob);outline-offset:2px}
+.e rect.box{fill:var(--card);stroke:var(--line);stroke-width:1.2}.e rect.hd{fill:var(--cob)}
+.e text{font:12px "Noto Sans KR",sans-serif;fill:var(--ink)}.e .nm{fill:#fff;font-weight:700;font-size:13px}.e .ph{fill:var(--mute);font:11px ui-monospace,Consolas,monospace}
+.e .pk{font-weight:700}.e .tg{fill:var(--cob);font:600 9.5px "Space Grotesk",sans-serif}.e .sep{stroke:var(--line);stroke-width:.8}
+.r path{fill:none;stroke:currentColor;stroke-width:1.3}.r .dash{stroke-dasharray:5 4}.r .mk{stroke:currentColor;stroke-width:1.3;fill:none}.r circle{fill:var(--soft);stroke:currentColor;stroke-width:1.3}
+.lbl{font:11.5px "Noto Sans KR",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--soft);stroke-width:5px;stroke-linejoin:round}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{background:var(--zone);font-weight:700;white-space:nowrap}td code,.ph2{font:12.5px ui-monospace,Consolas,monospace;color:var(--mute)}
+.area{font-weight:700;color:var(--cob)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.notes div{border-top:3px solid var(--cob);background:var(--zone);padding:12px 16px}.notes b{display:block;margin-bottom:4px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:20px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header class="strip"><div class="in">
+<h1>행아웃윗미 논리 데이터 모델 (LDM)</h1>
+<p>공모전 팀원 모집 서비스의 데이터를 엔터티 · 속성 · 관계로 나타낸 모델입니다. 기준은 MariaDB 스키마 <code style="color:#fff">db/schema/01~05.sql</code>(2026-12-06)이고, 물리 이름은 각 엔터티 위에 작게 적었습니다.</p>
+<div class="nums"><div><b>27</b><span>업무 엔터티</span></div><div><b>48</b><span>관계</span></div><div><b>5</b><span>주제영역</span></div><div><b>2</b><span>모델에서 뺀 시스템 테이블</span></div></div>
+<nav class="toc" aria-label="목차"><a href="#legend">표기법</a><a href="#fig1">① 모집 · 매칭</a><a href="#fig2">② 팀채팅</a><a href="#fig3">③ 계정 · 운영</a><a href="#entities">엔터티 정의서</a><a href="#rels">관계 정의서</a><a href="#decisions">모델링 결정</a></nav>
+</div></header>
+
+<section class="band" id="legend"><div class="in">
+<h2>표기법</h2>
+<p class="lead">정보공학(IE, 까마귀발) 표기입니다. 선의 양 끝 모양이 "몇 개까지 연결되는지"를 나타냅니다.</p>
+<div class="legend" id="lg"></div>
+</div></section>
+
+<section class="band" id="fig1" style="padding-top:0"><div class="in">
+<h2>① 모집 · 매칭 — 회원이 모집글을 열고, 지원 · 초대로 팀원이 됨</h2>
+<p class="lead">중심은 <b>모집글(= 팀)</b>입니다. 회원과 모집글 사이의 다대다 관계를 팀원 · 지원 · 초대 · 후기 · 찜 엔터티가 풀어 줍니다.</p>
+<figure class="erd" data-fig="1"></figure>
+</div></section>
+
+<section class="band" id="fig2" style="padding-top:0"><div class="in">
+<h2>② 팀채팅 — 팀(모집글) 하나에 딸린 협업 기록</h2>
+<p class="lead">모든 팀채팅 엔터티는 모집글에 속하고, 모집글이 지워지면 함께 지워집니다.</p>
+<figure class="erd" data-fig="2"></figure>
+</div></section>
+
+<section class="band" id="fig3" style="padding-top:0"><div class="in">
+<h2>③ 계정 · 운영 — 알림, 신고, 사이트 공지</h2>
+<p class="lead">회원 개인에게 오는 알림과 관리자가 다루는 신고 · 공지입니다.</p>
+<figure class="erd" data-fig="3"></figure>
+</div></section>
+
+<section class="band" id="entities" style="background:var(--zone)"><div class="in">
+<h2>엔터티 정의서</h2>
+<p class="lead">식별자(PK)와 업무 규칙입니다. 속성 목록은 위 그림에 있습니다.</p>
+<table class="stack"><thead><tr><th>주제영역</th><th>엔터티</th><th>물리 테이블</th><th>설명</th><th>식별자</th><th>규칙</th></tr></thead><tbody id="etab"></tbody></table>
+</div></section>
+
+<section class="band" id="rels"><div class="in">
+<h2>관계 정의서</h2>
+<p class="lead">부모 1건에 자식이 몇 건 붙는지와, 부모를 지울 때 자식이 어떻게 되는지입니다. 그림 ②의 회원 관계(작성자 등)는 선을 줄이려고 이 표에만 적었습니다.</p>
+<table class="stack"><thead><tr><th>#</th><th>부모</th><th>자식</th><th>관계</th><th>부모 : 자식</th><th>구분</th><th>부모 삭제 시</th><th>그림</th></tr></thead><tbody id="rtab"></tbody></table>
+</div></section>
+
+<section class="band" id="decisions" style="padding-top:0"><div class="in">
+<h2>모델링 결정</h2>
+<div class="notes">
+<div><b>회원은 지우지 않음 (논리 삭제)</b>회원 행은 탈퇴 · 파기해도 남고 이름만 '탈퇴한 회원'으로 바뀝니다. 그래서 다른 엔터티가 회원을 가리키는 관계는 삭제 규칙이 "제한(지울 수 없음)"입니다.</div>
+<div><b>회원 식별자는 아이디(자연키)</b>로그인 아이디를 그대로 식별자로 씁니다. 바꿀 수 없는 값이라 가능합니다. 초대 링크용 코드는 대체 식별자(AK)입니다.</div>
+<div><b>모집글 = 팀</b>모집글 번호가 곧 팀 번호입니다. 팀원 · 팀채팅 엔터티는 모두 모집글을 부모로 둡니다. 팀장도 팀원에 한 행이 있어 팀원은 1..N입니다.</div>
+<div><b>다중값 속성은 JSON 한 칸</b>수상내역 · 경력 · 포트폴리오 · 참여가능직군 · 투표 선택지는 화면에서 통째로만 읽고 쓰므로 정규화하지 않고 한 속성에 JSON 배열로 둡니다. 직무처럼 검색 · 집계하는 값은 모집직무 · 팀원직무로 나눴습니다.</div>
+<div><b>신고 대상은 다형 참조</b>신고대상ID는 유형(모집글 · 회원 · 메시지)에 따라 다른 엔터티를 가리키므로 관계(외래 키)를 두지 않았습니다. 대상이 지워져도 신고 기록은 남습니다.</div>
+<div><b>모델에서 뺀 것</b>로그인 세션(<code>sessions</code>)과 서버 설정(<code>app_settings</code>)은 업무 데이터가 아니라 제외했습니다. 지원 · 초대의 중복 방지용 계산 칸(<code>active</code> · <code>waiting</code>)도 물리 설계 요소라 뺐습니다.</div>
+</div>
+</div></section>
+
+<script>
+{
+/* ---------- 엔터티: [이름, 물리명, 주제영역, PK 속성, 일반 속성, 설명, 규칙]. "(FK)"가 붙은 속성은 외래 식별자 ---------- */
+const E={
+user:["회원","users","계정",["회원ID"],["이름","이메일 (AK)","비밀번호해시","역할","계정상태","제재사유","정지해제일시","최근로그인일시","가입일시","탈퇴일시","채팅상태","채팅제재사유","초대링크코드 (AK)"],"서비스에 가입한 사람. 일반 회원과 관리자","역할: 회원 · 관리자 / 계정상태: 정상 · 일시정지 · 영구차단 · 휴면 · 탈퇴 · 파기. 행은 지우지 않음. 이메일은 대소문자 무시하고 중복 불가(파기한 회원 제외)"],
+prof:["프로필","profiles","계정",["회원ID (FK)"],["소속","수상내역","경력·자격증","포트폴리오","사진파일명","수정일시"],"회원이 지원할 때 함께 보낼 수 있는 이력","회원당 최대 1건. 수상 · 경력 · 포폴은 JSON 배열"],
+noti:["알림","notis","계정",["알림번호"],["회원ID (FK)","내용","이동링크","읽음여부","생성일시"],"합격 · 초대 · 신고 처리 등 회원에게 보내는 🔔 알림","회원이 지워지면 함께 삭제"],
+contest:["공모전","contests","공모전",["공모전번호"],["공모전명 (AK)","주최","접수시작일","마감일","소개","참가대상","시상","제출물","요강링크","참여가능직군","등록일시","수정일시"],"관리자가 등록한 주요공모전","공모전명은 중복 불가. 모집글은 등록된 공모전만 고를 수 있음"],
+creq:["공모전등록요청","contest_reqs","공모전",["요청번호"],["요청회원ID (FK)","공모전명","공고링크","요청메모","처리상태","반려사유","공모전번호 (FK)","요청일시","처리일시"],"회원이 찾는 공모전을 등록해 달라고 보낸 요청","처리상태: 접수 · 등록함 · 반려. 등록하면 만든 공모전을 가리킴"],
+post:["모집글(팀)","posts","모집",["모집글번호"],["팀장회원ID (FK)","공모전번호 (FK)","팀명","참여수준","모집조건","팀설명","최대인원","모집상태","블라인드여부","블라인드사유","완료일시","등록일시"],"팀원 모집 공고이자 팀 자체","참여수준 1~3 · 최대인원 2~10. 완료된 프로젝트는 삭제 불가"],
+prole:["모집직무","post_roles","모집",["모집글번호 (FK)","직무명"],["모집인원","충원완료여부","표시순서"],"모집글이 뽑는 직무와 인원","직무마다 1~9명. 충원완료면 지원받지 않음"],
+mem:["팀원","team_members","모집",["팀원번호"],["모집글번호 (FK)","회원ID (FK)","수정권한여부","합류일시"],"팀에 소속된 회원 (팀장 포함)","(모집글, 회원) 조합은 하나만"],
+mrole:["팀원직무","member_roles","모집",["팀원번호 (FK)","직무명"],[],"팀원이 맡은 직무","한 팀원이 여러 직무 가능"],
+app:["지원","apps","모집",["지원번호"],["모집글번호 (FK)","지원회원ID (FK)","희망직무","자기소개","프로필공개여부","지원상태","지원경로","지원일시","수정일시"],"회원이 모집글에 낸 지원서와 처리 기록","지원상태: 대기 · 합격 · 불합격 · 참여 · 불합격확인 · 취소 · 내보냄. 진행 중인 지원은 팀마다 1건"],
+inv:["초대","invites","모집",["초대번호"],["모집글번호 (FK)","보낸회원ID (FK)","받는회원ID (FK)","맡길직무","메시지","초대상태","초대일시","수정일시"],"팀장이 고유 링크로 보낸 팀 초대","초대상태: 대기 · 수락 · 거절 · 취소 · 무효. 대기 중 초대는 팀 · 사람마다 1건. 메시지 30자"],
+rev:["후기","reviews","모집",["후기번호"],["모집글번호 (FK)","작성회원ID (FK)","대상회원ID (FK)","별점","내용","작성일시"],"완료된 프로젝트의 팀원끼리 남기는 평가","별점 1~5. 같은 팀에서 같은 사람에게 1건. 자기 자신 불가"],
+fav:["찜","bookmarks","모집",["회원ID (FK)","모집글번호 (FK)"],["찜일시"],"회원이 담아 둔 관심 모집글","회원 · 모집글 다대다를 푸는 엔터티"],
+file:["첨부파일","files","팀채팅",["파일ID"],["모집글번호 (FK)","올린회원ID (FK)","원래파일명","파일형식","크기","올린일시"],"팀채팅에 올린 파일의 정보 (실제 파일은 uploads/)","파일ID는 무작위 이름"],
+tnt:["팀공지","team_nt","팀채팅",["팀공지번호"],["모집글번호 (FK)","작성회원ID (FK)","제목","내용","링크","첨부파일ID (FK)","작성일시"],"팀 안의 공지","팀장 · 수정권한 팀원만 작성"],
+msg:["채팅메시지","team_msgs","팀채팅",["메시지번호"],["모집글번호 (FK)","작성회원ID (FK)","내용","작성일시"],"팀채팅 메시지",""],
+ck:["메시지확인","team_msg_ck","팀채팅",["메시지번호 (FK)","회원ID (FK)"],[],"메시지에 누른 '확인' 체크","메시지 · 회원 다대다"],
+lib:["자료","team_lib","팀채팅",["자료번호"],["모집글번호 (FK)","올린회원ID (FK)","자료종류","자료명","링크","첨부파일ID (FK)","등록일시"],"자료 라이브러리의 파일 · 링크","자료종류: 이미지 · PDF · 링크"],
+vt:["투표","team_vt","팀채팅",["투표번호"],["모집글번호 (FK)","작성회원ID (FK)","질문","선택지목록","생성일시"],"팀 투표","선택지목록은 JSON 배열"],
+pick:["투표선택","team_vt_pick","팀채팅",["투표번호 (FK)","회원ID (FK)"],["선택지순번"],"회원이 고른 선택지","투표마다 한 사람 1표"],
+ev:["일정","team_ev","팀채팅",["일정번호"],["모집글번호 (FK)","작성회원ID (FK)","날짜","제목","할일여부","완료여부","등록일시"],"팀 캘린더 일정 · 해야 할 일",""],
+av:["가능시간","team_av","팀채팅",["모집글번호 (FK)","회원ID (FK)","날짜","시각"],[],"시간 조율: 회원이 가능하다고 표시한 1시간 칸","시각 0~23"],
+blk:["팀채팅제한","team_chat_block","팀채팅",["모집글번호 (FK)","회원ID (FK)"],["제한상태","사유","해제일시","생성일시"],"신고 확인 후 그 팀에서만 건 채팅 제한","제한상태: 기간 정지 · 영구 박탈"],
+read:["채팅읽음위치","team_read","팀채팅",["회원ID (FK)","모집글번호 (FK)"],["마지막읽은메시지번호"],"회원이 그 팀 채팅을 어디까지 읽었는지 (안 읽은 수 표시)",""],
+rep:["신고","reports","운영",["신고번호"],["신고대상유형","신고대상ID","신고회원ID (FK)","신고사유","상세내용","메시지사본","처리상태","처리메모","신고일시","처리일시"],"모집글 · 회원 · 채팅 메시지 신고","대상유형: 모집글 · 회원 · 메시지 (대상은 외래 키 없음). 처리상태: 접수 · 처리완료 · 반려"],
+nt:["사이트공지","notices","운영",["공지번호"],["작성관리자ID (FK)","제목","내용","고정여부","작성일시","수정일시"],"모든 방문자에게 보이는 📢 공지","고정 공지는 맨 위 · 홈 공지 줄"],
+nr:["공지읽음","notice_reads","운영",["회원ID (FK)","공지번호 (FK)"],[],"회원이 읽은 사이트 공지","회원 · 공지 다대다"]};
+
+/* ---------- 관계: [부모, 자식, 관계명, 부모쪽, 자식쪽, 식별?, 부모 삭제 시, 그림] ---------- */
+const CAS="함께 삭제",RES="제한",NUL="NULL로";
+const R=[
+["user","prof","가진다","1","01",1,CAS,1],["user","noti","받는다","1","N0",0,CAS,3],["user","creq","요청한다","1","N0",0,RES,1],["contest","creq","등록 결과","01","N0",0,NUL,1],
+["user","post","팀장으로 연다","1","N0",0,RES,1],["contest","post","대상이 된다","1","N0",0,CAS,1],["post","prole","모집한다","1","N1",1,CAS,1],["post","mem","구성된다","1","N1",0,CAS,1],
+["user","mem","참여한다","1","N0",0,RES,1],["mem","mrole","맡는다","1","N0",1,CAS,1],["post","app","받는다","1","N0",0,CAS,1],["user","app","지원한다","1","N0",0,RES,1],
+["post","inv","초대한다","1","N0",0,CAS,1],["user","inv","보낸다","1","N0",0,RES,1],["user","inv","받는다","1","N0",0,RES,1],["post","rev","평가 대상","1","N0",0,CAS,1],
+["user","rev","작성한다","1","N0",0,RES,1],["user","rev","평가받는다","1","N0",0,RES,1],["user","fav","찜한다","1","N0",1,RES,1],["post","fav","찜된다","1","N0",1,CAS,1],
+["post","file","보관한다","1","N0",0,CAS,2],["user","file","올린다","1","N0",0,RES,"–"],["post","tnt","게시한다","1","N0",0,CAS,2],["user","tnt","작성한다","1","N0",0,RES,"–"],["file","tnt","첨부된다","01","N0",0,NUL,2],
+["post","msg","담는다","1","N0",0,CAS,2],["user","msg","보낸다","1","N0",0,RES,"–"],["msg","ck","확인받는다","1","N0",1,CAS,2],["user","ck","확인한다","1","N0",1,RES,"–"],
+["post","lib","보관한다","1","N0",0,CAS,2],["user","lib","올린다","1","N0",0,RES,"–"],["file","lib","첨부된다","01","N0",0,NUL,2],["post","vt","연다","1","N0",0,CAS,2],["user","vt","만든다","1","N0",0,RES,"–"],
+["vt","pick","선택된다","1","N0",1,CAS,2],["user","pick","투표한다","1","N0",1,RES,"–"],["post","ev","잡는다","1","N0",0,CAS,2],["user","ev","등록한다","1","N0",0,RES,"–"],
+["post","av","조율한다","1","N0",1,CAS,2],["user","av","표시한다","1","N0",1,RES,"–"],["post","blk","제한한다","1","N0",1,CAS,2],["user","blk","제한받는다","1","N0",1,RES,"–"],
+["post","read","기록한다","1","N0",1,CAS,2],["user","read","읽는다","1","N0",1,RES,"–"],["user","rep","신고한다","1","N0",0,RES,3],["user","nt","작성한다","1","N0",0,RES,3],
+["nt","nr","읽힌다","1","N0",1,CAS,3],["user","nr","읽는다","1","N0",1,RES,3]];
+const CARD={"1":"1","01":"0..1","N0":"0..N","N1":"1..N"};
+// 식별 관계의 자식(부모 식별자를 물려받는 엔터티) = 모서리가 둥근 상자
+const DEP=new Set(R.filter(r=>r[5]).map(r=>r[1]));
+
+/* ---------- 그림별 배치: 엔터티 [x, y, 요약?] · 선 {a:[부모,변,위치], b:[자식,변,위치], c:꺾는 위치, v:거쳐 가는 점, l:글자, at:[x,y]} ---------- */
+const W=200;
+const FIG={
+1:{w:1330,h:1232,cap:"그림 ① 모집 · 매칭. 초대 · 후기는 회원과의 관계가 2개(보낸/받는, 작성/대상)지만 선 하나로 묶어 그렸습니다.",
+ ent:{prof:[24,70],user:[24,300],creq:[24,760],mem:[440,70],mrole:[440,236],app:[440,350],inv:[440,610],rev:[440,852],fav:[440,1058],post:[760,420],contest:[1080,70],prole:[1080,520]},
+ rel:[
+  {r:0,a:["user","t","m"],b:["prof","b","m"],l:"가진다",at:[134,272]},
+  {r:2,a:["user","b","m"],b:["creq","t","m"],l:"요청한다",at:[134,684]},
+  {r:3,a:["contest","r","m"],b:["creq","b","m"],v:[[1306,210],[1306,1206],[124,1206]],l:"등록 결과",at:[700,1200]},
+  {r:4,a:["user","r",10],b:["post","t","m"],v:[[240,310],[240,40],[860,40]],l:"팀장으로 연다",at:[560,34]},
+  {r:5,a:["contest","b",100],b:["post","r",40],l:"대상이 된다",at:[1080,454]},
+  {r:6,a:["post","r",180],b:["prole","l","m"],c:1020,l:"모집한다",at:[1030,580]},
+  {r:9,a:["mem","b","m"],b:["mrole","t","m"],l:"맡는다",at:[572,224]},
+  {r:8,a:["user","r",30],b:["mem","l","m"],c:260,l:"참여한다",at:[350,131]},
+  {r:11,a:["user","r",80],b:["app","l","m"],c:400,l:"지원한다",at:[310,374]},
+  {r:14,a:["user","r",120],b:["inv","l","m"],c:360,l:"보냄 · 받음",at:[404,704]},
+  {r:16,a:["user","r",160],b:["rev","l","m"],c:320,l:"작성 · 대상",at:[384,928]},
+  {r:18,a:["user","r",200],b:["fav","l","m"],c:280,l:"찜한다",at:[360,1101]},
+  {r:7,a:["post","l",20],b:["mem","r","m"],c:660,l:"구성된다",at:[700,132]},
+  {r:10,a:["post","l",80],b:["app","r","m"],c:670},
+  {r:12,a:["post","l",140],b:["inv","r","m"],c:690},
+  {r:15,a:["post","l",200],b:["rev","r","m"],c:710},
+  {r:19,a:["post","l",260],b:["fav","r","m"],c:730}]},
+2:{w:1310,h:950,cap:"그림 ② 팀채팅. 모집글은 식별자만 줄여 그렸습니다(전체 속성은 그림 ①). 여기 있는 엔터티는 모두 작성자 · 올린 사람 등으로 회원도 참조하며, 그 관계는 관계 정의서에 있습니다.",
+ ent:{pick:[24,78,0],vt:[290,60],ev:[290,240],av:[290,456],blk:[290,610],read:[290,808],post:[560,420,1],tnt:[830,60],file:[830,276],lib:[830,474],msg:[830,690],ck:[1090,712]},
+ rel:[
+  {r:34,a:["vt","l","m"],b:["pick","r","m"],l:"선택된다",at:[257,112]},
+  {r:32,a:["post","l",12],b:["vt","r","m"],c:545},{r:36,a:["post","l",32],b:["ev","r","m"],c:530},{r:38,a:["post","l",52],b:["av","r","m"],c:500},
+  {r:40,a:["post","l",72],b:["blk","r","m"],c:510},{r:42,a:["post","l",92],b:["read","r","m"],c:520},
+  {r:22,a:["post","r",20],b:["tnt","l","m"],c:775},{r:20,a:["post","r",40],b:["file","l","m"],c:790},{r:29,a:["post","r",60],b:["lib","l","m"],c:815},{r:25,a:["post","r",80],b:["msg","l","m"],c:800},
+  {r:24,a:["file","t","m"],b:["tnt","b","m"],l:"첨부된다",at:[976,262]},{r:31,a:["file","b","m"],b:["lib","t","m"],l:"첨부된다",at:[976,460]},
+  {r:27,a:["msg","r","m"],b:["ck","l","m"],l:"확인받는다",at:[1060,732]}]},
+3:{w:1090,h:540,cap:"그림 ③ 계정 · 운영. 회원은 식별자만 줄여 그렸습니다. 신고의 대상(모집글 · 회원 · 메시지)은 유형마다 달라 관계선이 없습니다.",
+ ent:{noti:[24,60],rep:[24,262],user:[300,150,1],nr:[580,300],nt:[860,60]},
+ rel:[
+  {r:1,a:["user","l",20],b:["noti","r","m"],c:270,l:"받는다",at:[262,116]},
+  {r:44,a:["user","l",76],b:["rep","r","m"],c:255,l:"신고한다",at:[272,406]},
+  {r:45,a:["user","r",20],b:["nt","l","m"],c:700,l:"작성한다",at:[600,164]},
+  {r:47,a:["user","r",76],b:["nr","l","m"],c:540,l:"읽는다",at:[562,318]},
+  {r:46,a:["nt","b","m"],b:["nr","r","m"],l:"읽힌다",at:[988,300]}]}};
+
+/* ---------- 그리기 ---------- */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rowsOf=(k,brief)=>{const e=E[k];return {pk:e[3],a:brief?[e[4][0].replace(" (FK)","").replace(" (AK)",""),"… 전체 속성은 그림 ①"]:e[4]}};
+const hOf=(k,brief)=>{const r=rowsOf(k,brief);return 40+18*r.pk.length+(r.a.length?6+18*r.a.length:0)};
+function box(k,x,y,brief){
+  const e=E[k],r=rowsOf(k,brief),h=hOf(k,brief),rx=DEP.has(k)?10:0;let s=`<g class="e"><text class="ph" x="${x}" y="${y-6}">${esc(e[1])}</text>`;
+  s+=`<rect class="box" x="${x}" y="${y}" width="${W}" height="${h}" rx="${rx}"/><path class="hd" d="M${x+rx},${y}h${W-2*rx}${rx?`a${rx},${rx} 0 0 1 ${rx},${rx}`:""}v${28-rx}h${-W}v${-(28-rx)}${rx?`a${rx},${rx} 0 0 1 ${rx},${-rx}`:""}z" style="fill:var(--cob)"/>`;
+  s+=`<text class="nm" x="${x+12}" y="${y+19}">${esc(e[0])}</text>`;
+  let yy=y+28+6;
+  const row=(t,pk)=>{const fk=/\(FK\)/.test(t),nm=t.replace(" (FK)","");const tg=pk?(fk?"PK·FK":"PK"):(fk?"FK":"");yy+=18;return `<text class="tg" x="${x+8}" y="${yy-5}">${tg}</text><text class="${pk?"pk":""}" x="${x+46}" y="${yy-5}">${esc(nm)}</text>`};
+  r.pk.forEach(t=>s+=row(t,1));
+  if(r.a.length){yy+=3;s+=`<line class="sep" x1="${x}" x2="${x+W}" y1="${yy}" y2="${yy}"/>`;yy+=3;r.a.forEach(t=>s+=row(t,0))}
+  return s+"</g>";
+}
+function port(fig,[k,side,off]){
+  const [x,y,brief]=fig.ent[k],h=hOf(k,brief);
+  const o=off==="m"?(side==="l"||side==="r"?h/2:W/2):off;
+  return {l:{x,y:y+o,d:[-1,0]},r:{x:x+W,y:y+o,d:[1,0]},t:{x:x+o,y,d:[0,-1]},b:{x:x+o,y:y+h,d:[0,1]}}[side];
+}
+// 선 끝 모양: P = 상자에 닿는 점, d = 상자 밖으로 향하는 방향
+function end(P,d,kind){
+  const n=[-d[1],d[0]],at=k=>[P.x+d[0]*k,P.y+d[1]*k],bar=k=>{const[c,e]=at(k);return `<line class="mk" x1="${c+n[0]*7}" y1="${e+n[1]*7}" x2="${c-n[0]*7}" y2="${e-n[1]*7}"/>`},ring=k=>{const[c,e]=at(k);return `<circle cx="${c}" cy="${e}" r="4.2"/>`};
+  if(kind==="1")return bar(10)+bar(15);
+  if(kind==="01")return bar(10)+ring(21);
+  const[qx,qy]=at(14),crow=`<line class="mk" x1="${qx}" y1="${qy}" x2="${P.x+n[0]*7}" y2="${P.y+n[1]*7}"/><line class="mk" x1="${qx}" y1="${qy}" x2="${P.x-n[0]*7}" y2="${P.y-n[1]*7}"/>`;
+  return crow+(kind==="N1"?bar(19):ring(22));
+}
+function rel(fig,L){
+  const R0=R[L.r],A=port(fig,L.a),B=port(fig,L.b),hz=s=>s==="l"||s==="r";
+  let p;
+  if(L.v)p=[[A.x,A.y],...L.v,[B.x,B.y]];
+  else if(hz(L.a[1])&&hz(L.b[1])){const c=L.c??(A.x+B.x)/2;p=[[A.x,A.y],[c,A.y],[c,B.y],[B.x,B.y]]}
+  else if(!hz(L.a[1])&&!hz(L.b[1])){const c=L.c??(A.y+B.y)/2;p=[[A.x,A.y],[A.x,c],[B.x,c],[B.x,B.y]]}
+  else if(hz(L.a[1]))p=[[A.x,A.y],[B.x,A.y],[B.x,B.y]];
+  else p=[[A.x,A.y],[A.x,B.y],[B.x,B.y]];
+  let s=`<g class="r"><path class="${R0[5]?"":"dash"}" d="M${p.map(q=>q.join(",")).join("L")}"/>`+end(A,A.d,R0[3])+end(B,B.d,R0[4]);
+  if(L.l&&L.at)s+=`<text class="lbl" x="${L.at[0]}" y="${L.at[1]}" text-anchor="middle">${esc(L.l)}</text>`;
+  return s+"</g>";
+}
+for(const f of document.querySelectorAll("figure.erd")){
+  const fig=FIG[f.dataset.fig],names=Object.keys(fig.ent).map(k=>E[k][0]).join(", ");
+  let g=fig.rel.map(L=>rel(fig,L)).join("");
+  g+=Object.entries(fig.ent).map(([k,[x,y,b]])=>box(k,x,y,b)).join("");
+  f.innerHTML=`<div class="bar"><span class="ph2">${fig.w}×${fig.h} · 엔터티 ${Object.keys(fig.ent).length}개</span><button type="button" aria-pressed="false">화면에 맞추기</button></div>
+  <div class="scroll"><svg role="img" aria-label="${esc(fig.cap)} 엔터티: ${esc(names)}" viewBox="0 0 ${fig.w} ${fig.h}" style="width:${fig.w}px;height:${fig.h}px">${g}</svg></div><figcaption>${esc(fig.cap)}</figcaption>`;
+  const b=f.querySelector("button");b.addEventListener("click",()=>{const on=f.classList.toggle("fit");b.setAttribute("aria-pressed",on);b.textContent=on?"실제 크기로":"화면에 맞추기"});
+  if(innerWidth<fig.w*0.75)f.classList.add("fit"),b.setAttribute("aria-pressed","true"),b.textContent="실제 크기로";
+}
+/* 표기법 */
+const lg=[["1","N0",0,"부모 1건 : 자식 0개 이상 (비식별 — 점선)"],["1","N1",1,"부모 1건 : 자식 1개 이상 (식별 — 실선)"],["1","01",1,"부모 1건 : 자식 0 또는 1개"],["01","N0",0,"부모가 없을 수도 있음 (0..1)"]];
+document.getElementById("lg").innerHTML=lg.map(([a,b,id,t])=>`<figure><svg viewBox="0 0 96 36" aria-hidden="true"><g class="r"><path class="${id?"":"dash"}" d="M4,18L92,18"/>${end({x:4,y:18},[1,0],a)}${end({x:92,y:18},[-1,0],b)}</g></svg><span>${esc(t)}</span></figure>`).join("")
+ +`<figure><svg viewBox="0 0 96 36" aria-hidden="true"><rect x="10" y="4" width="76" height="28" rx="9" style="fill:var(--card);stroke:currentColor"/></svg><span>모서리 둥근 상자 = 부모의 식별자를 물려받는 엔터티</span></figure><figure><svg viewBox="0 0 96 36" aria-hidden="true"><text x="8" y="23" style="font:600 12px 'Space Grotesk';fill:var(--cob)">PK · FK</text></svg><span>PK 식별자 · FK 다른 엔터티를 가리킴 · AK 대체 식별자</span></figure>`;
+/* 정의서 표 */
+document.getElementById("etab").innerHTML=Object.values(E).map(e=>`<tr><td class="area">${esc(e[2])}</td><td><b>${esc(e[0])}</b></td><td><code>${esc(e[1])}</code></td><td>${esc(e[5])}</td><td>${e[3].map(esc).join(" + ")}</td><td>${esc(e[6])}</td></tr>`).join("");
+document.getElementById("rtab").innerHTML=R.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(E[r[0]][0])}</td><td>${esc(E[r[1]][0])}</td><td>${esc(r[2])}</td><td style="white-space:nowrap">${CARD[r[3]]} : ${CARD[r[4]]}</td><td>${r[5]?"식별":"비식별"}</td><td>${esc(r[6])}</td><td>${r[7]==="–"?"표에만":"①②③"[r[7]-1]}</td></tr>`).join("");
+}
+</script>
+</body>
+</html>
