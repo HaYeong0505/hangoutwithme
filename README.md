@@ -1,7 +1,7 @@
 # 행아웃윗미
 
 공모전에 같이 나갈 팀원을 찾고, 팀이 꾸려지면 팀채팅으로 협업하는 학교 프로젝트예요.
-Node.js(Express) 서버 하나가 화면 파일과 API를 함께 제공하고, 데이터는 XAMPP의 MariaDB(MySQL)에 저장돼요.
+화면은 React(Vite로 빌드), Node.js(Express) 서버 하나가 화면 파일과 API를 함께 제공하고, 데이터는 XAMPP의 MariaDB(MySQL)에 저장돼요.
 
 !!작업방법은 WIKI에 있어요 읽고 작업해주세요
 
@@ -22,6 +22,9 @@ npm start
 ```
 
 브라우저에서 <http://localhost:3000> 으로 접속하세요.
+
+`npm start`는 먼저 `npm run build`로 React 화면을 `client/dist`에 묶은 뒤 서버를 켜요. (1초 정도 걸려요)
+화면 코드를 고치면서 바로바로 보고 싶으면 서버를 켠 채로 새 터미널에서 `npm run dev` → <http://localhost:5173> (고치면 자동 반영, API는 3000번 서버로 넘어가요)
 
 처음 실행하면 MariaDB에 `hangoutwithme` DB와 표가 자동으로 만들어지고, 공모전 목록과 관리자 계정이 들어가요. `uploads` 폴더도 자동으로 생겨요.
 MySQL을 켜지 않고 서버를 켜면 "MySQL을 Start 했는지 확인해 주세요"라고 나오고 꺼져요.
@@ -56,6 +59,7 @@ $env:ADMIN_PW="원하는비밀번호"; npm start
 | 이름 | 기본값 | 설명 |
 |---|---|---|
 | `PORT` | `3000` | 서버 포트 |
+| `HOST` | `127.0.0.1` | 접속받는 주소. 기본은 이 PC에서만 (같은 와이파이에서 직접 접속 막힘). 밖에서는 Nginx · 터널로 |
 | `ADMIN_PW` | `1` | 처음 만들어지는 관리자 계정의 비밀번호 |
 | `SESSION_SECRET` | 자동 생성 | 로그인 쿠키 서명 키. 없으면 처음 실행할 때 무작위로 만들어 DB(`app_settings` 표)에 보관해요 |
 | `DB_HOST` · `DB_PORT` | `127.0.0.1` · `3306` | MariaDB 주소 · 포트 |
@@ -79,7 +83,7 @@ MAIL_FROM_NAME=행아웃윗미
 
 ## Nginx 앞에 두기 (선택, 시연용 추천)
 
-Node 서버 앞에 [Nginx](https://nginx.org)를 두면 css · js · 로고는 Nginx가 바로 보내고, 나머지(화면 · API)만 Node로 넘겨요. ([docs/nginx.md](docs/nginx.md))
+Node 서버 앞에 [Nginx](https://nginx.org)를 두면 React 빌드 결과(`/assets/` js · css) · 로고는 Nginx가 바로 보내고, 나머지(화면 · API)만 Node로 넘겨요. ([docs/nginx.md](docs/nginx.md))
 
 1. nginx.org에서 **Windows용 Stable** 버전을 받아 `C:\nginx`에 풀기 (`C:\nginx\nginx.exe`가 있어야 해요)
 2. XAMPP **MySQL Start** → `npm start` (Node, 3000번)
@@ -115,7 +119,7 @@ cloudflared tunnel --url http://localhost:80
 Nginx 없이 쓸 때는 Node로 바로 연결해요.
 
 ```powershell
-cloudflared tunnel --url http://localhost:3000
+cloudflared tunnel --url http://127.0.0.1:3000
 ```
 
 출력에 나오는 `https://….trycloudflare.com` 주소를 공유하면 돼요. 터미널을 닫으면 주소가 사라지고, 다시 켤 때마다 주소가 바뀌어요.
@@ -131,18 +135,20 @@ cloudflared tunnel --url http://localhost:3000
 | `api/` | 기능별 API (회원, 모집글, 지원, 프로필, 후기, 공지·알림, 신고, 팀채팅, 초대, 공모전, 대시보드, 관리자) |
 | `db/` | MariaDB 접속 · 표 정의(`schema/`) · 공모전 목록(`seed.js`) · 예전 data.db 옮기기(`import-sqlite.js`) |
 | `nginx/` | Nginx 설정 틀(`nginx.conf.template`) · 켜기/끄기(`nginx.js`, `npm run nginx:start`) |
-| `index.html` | 화면 뼈대 |
-| `css/style.css` | 스타일 |
-| `js/util.js` | 공통 도우미 함수 |
-| `js/data.js` | 화면 상태와 공모전 목록 |
-| `js/page-board.js` | 홈 · 게시판 · 모집글 작성 화면 |
-| `js/page-team.js` | 팀채팅 화면 |
-| `js/page-mypage.js` | 마이페이지 화면 |
-| `js/page-admin.js` | 관리자 화면 |
-| `js/actions.js` | 버튼 동작과 서버 요청 |
-| `js/main.js` | 화면 그리기와 이벤트 연결 (마지막에 불러와요) |
+| `client/` | **화면 (React + Vite)** — 설명: [docs/react.md](docs/react.md) |
+| `client/index.html` | 화면 뼈대 (`#root` 한 칸. React가 채움) |
+| `client/vite.config.js` | Vite 빌드 설정 (`npm run build` → `client/dist`) |
+| `client/src/main.jsx` | 시작점: React를 그리고 주소 변경 · Enter 키 · 3초 채팅 갱신 연결 |
+| `client/src/App.jsx` | 화면 전체 뼈대: 메뉴 · 본문(주소 → 페이지) · 팝업 창 · 알림 |
+| `client/src/store.js` | 화면 상태(S) · 모집글(TM) · 공모전(C) + 다시 그리기 신호(`render`) |
+| `client/src/api.js` | 서버 요청(`/api/...`)과 데이터 불러오기 |
+| `client/src/act.jsx` | 버튼 동작 (`data-a` 이름 → 할 일) |
+| `client/src/pages/` | 페이지: 홈 · 게시판 · 공모전 · 팀채팅 · 마이페이지 · 관리자 |
+| `client/src/features/` | 기능: 공지·알림 · 초대 · 공모전 관리 · 대시보드 · 내 계정 · 찜 · 팀장 프로필 · 모집 직무 |
+| `client/src/style.css` | 스타일 |
+| `logo.png` | 로고 |
 
-GitHub에 올리지 않는 것: `node_modules/`, `.env`, `data.db`(예전 SQLite 파일), `uploads/` (`.gitignore` 참고)
+GitHub에 올리지 않는 것: `node_modules/`, `client/dist/`(빌드 결과), `.env`, `data.db`(예전 SQLite 파일), `uploads/` (`.gitignore` 참고)
 
 ## 데이터 백업과 초기화
 

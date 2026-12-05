@@ -1,0 +1,1405 @@
+/* 행아웃윗미 스타일 — 색상 변수, 레이아웃, 컴포넌트 */
+
+/* ===== 색상 변수 =====
+   var(--red)처럼 이름으로 여기저기서 씀. 여기 값만 바꾸면 사이트 전체 색이 바뀜
+   --bg 배경 · --soft 옅은 회색 칸 · --ink 글자 · --mute 흐린 글자 · --line 테두리 · --red 포인트 빨강
+   --l1 · --l2 · --l3 = 참여 수준 색 (초보 초록 · 중급 주황 · 고급 빨강) */
+:root {
+  --bg:#fff;
+  --soft:#f5f5f7;
+  --ink:#222;
+  --mute:#767676;
+  --line:#e5e5e5;
+  --red:#e71b1b;
+  --l1:#16a06b;
+  --l2:#f08a00;
+  --l3:#d6264a;
+  color-scheme:light;
+}
+/* 컴퓨터가 다크 모드면 자동으로 어두운 색으로 바꿈 */
+@media (prefers-color-scheme:dark) {
+  :root:not([data-theme="light"]) {
+    --bg:#15161a;
+    --soft:#1f2026;
+    --ink:#f0f0f0;
+    --mute:#a0a0a8;
+    --line:#31323a;
+    --red:#ff5a5a;
+    color-scheme:dark;
+  }
+}
+
+/* 다크 모드를 직접 켤 때 (html 태그에 data-theme="dark") */
+:root[data-theme="dark"] {
+  --bg:#15161a;
+  --soft:#1f2026;
+  --ink:#f0f0f0;
+  --mute:#a0a0a8;
+  --line:#31323a;
+  --red:#ff5a5a;
+  color-scheme:dark;
+}
+/* ===== 기본 설정 (모든 페이지 공통) ===== */
+* {
+  box-sizing:border-box;
+}
+html {
+  scroll-padding-top:calc(env(safe-area-inset-top,0px) + 80px);
+}
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font:15px/1.6 "Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+body::before {
+  content:"";
+  position:fixed;
+  inset:0 0 auto;
+  height:env(safe-area-inset-top,0px);
+  background:var(--bg);
+  z-index:50;
+}
+a {
+  color:inherit;
+  text-decoration:none;
+}
+button {
+  font:inherit;
+  cursor:pointer;
+}
+:focus-visible {
+  outline:2px solid var(--red);
+  outline-offset:2px;
+}
+/* .in = 가운데에 모은 본문 영역 (최대 폭 1200px) */
+.in {
+  max-width:1200px;
+  margin:0 auto;
+  padding:0 20px;
+}
+/* ===== 맨 위 줄 (로그인 · 로그아웃 링크) ===== */
+.roof {
+  background:var(--soft);
+  font-size:13px;
+}
+.roof .in {
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  gap:18px;
+  height:36px;
+}
+.roof a {
+  color:var(--mute);
+}
+/* ===== 로고 + 메뉴 줄 (.menu a.on = 지금 보고 있는 메뉴) ===== */
+.gnbw {
+  position:sticky;
+  top:env(safe-area-inset-top,0px);
+  background:var(--bg);
+  border-bottom:2px solid var(--ink);
+  z-index:40;
+}
+.gnb {
+  display:flex;
+  align-items:center;
+  height:68px;
+  gap:30px;
+}
+.logo {
+  display:inline-flex;
+  align-items:center;
+  height:52px;
+  white-space:nowrap;
+}
+.logo img {
+  height:100%;
+  width:auto;
+  display:block;
+  object-fit:contain;
+  border-radius:6px;
+}
+.menu {
+  display:flex;
+  flex:1;
+  justify-content:center;
+  overflow-x:auto;
+}
+.menu a {
+  padding:8px 24px;
+  font-size:17px;
+  font-weight:700;
+  white-space:nowrap;
+  border-bottom:3px solid transparent;
+}
+.menu a:hover,
+.menu a.on {
+  color:var(--red);
+  border-color:var(--red);
+}
+/* 휴대폰처럼 좁은 화면에서는 메뉴를 작게 */
+@media(max-width:700px) {
+  .menu a {
+    padding:8px 11px;
+    font-size:15px;
+  }
+  .gnb {
+    gap:8px;
+  }
+  .logo {
+    height:42px;
+  }
+}
+
+/* ===== 홈 화면 맨 위 빨간 소개 배너 ===== */
+.hero {
+  background:linear-gradient(110deg,#e71b1b,#ff7a3a);
+  color:#fff;
+  padding:56px 0;
+}
+.hero h1 {
+  font-size:40px;
+  line-height:1.25;
+  margin:0 0 10px;
+  font-weight:900;
+  letter-spacing:-1.5px;
+}
+.hero p {
+  margin:0 0 18px;
+  font-size:17px;
+  opacity:.92;
+}
+/* 휴대폰에서는 배너 제목을 작게 */
+@media(max-width:700px) {
+  .hero h1 {
+    font-size:27px;
+  }
+}
+
+/* ===== 버튼 =====
+   .btn 기본 · .r 빨강 · .w 흰색 (빨간 배경 위) · .o 테두리만 · .sm 작은 버튼 · .ab 카드 아래 큰 버튼 */
+.btn {
+  border:1px solid var(--ink);
+  background:var(--ink);
+  color:var(--bg);
+  padding:8px 18px;
+  border-radius:4px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.btn.r {
+  background:var(--red);
+  border-color:var(--red);
+  color:#fff;
+}
+.btn.w {
+  background:#fff;
+  color:#222;
+  border-color:#fff;
+}
+.btn.o {
+  background:none;
+  color:var(--ink);
+  border-color:var(--line);
+}
+.sm {
+  padding:4px 12px;
+  font-size:13px;
+}
+.btn:disabled,
+.ab:disabled {
+  opacity:.55;
+  cursor:default;
+}
+/* ===== 섹션 제목 줄 (예: [주][요] 공모전  더보기 ›) ===== */
+.sec {
+  margin:46px 0;
+}
+.tit {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin:0 0 18px;
+  font-size:24px;
+  font-weight:900;
+  letter-spacing:-1px;
+  flex-wrap:wrap;
+}
+.tit i {
+  font-style:normal;
+  display:inline-grid;
+  place-items:center;
+  width:32px;
+  height:32px;
+  border-radius:50%;
+  background:var(--red);
+  color:#fff;
+  font-size:16px;
+  margin-right:-3px;
+}
+.tit span {
+  margin-left:8px;
+  font-size:17px;
+  font-weight:700;
+}
+.tit a {
+  margin-left:auto;
+  font-size:13px;
+  color:var(--mute);
+  font-weight:400;
+}
+/* 페이지 큰 제목 */
+h2.pt {
+  margin:34px 0 14px;
+  font-size:28px;
+  font-weight:900;
+}
+/* ===== 카드 목록 =====
+   .grid 카드를 격자로 나란히 · .box 흰 상자 · .card 팀/공모전 카드 */
+.grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(270px,1fr));
+  gap:18px;
+}
+.card,
+.box {
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:18px;
+  background:var(--bg);
+}
+.card {
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.card h3 {
+  margin:0;
+  font-size:19px;
+  letter-spacing:-.5px;
+}
+.card dl {
+  display:grid;
+  grid-template-columns:64px 1fr;
+  gap:4px 8px;
+  margin:4px 0;
+  font-size:14px;
+}
+.card dt {
+  color:var(--mute);
+}
+.card dd {
+  margin:0;
+}
+.ab {
+  margin-top:auto;
+  width:100%;
+  border:1px solid var(--red);
+  background:var(--red);
+  color:#fff;
+  font-weight:700;
+  padding:9px;
+  border-radius:4px;
+}
+/* 참여 수준 딱지 (.l1 초보 · .l2 중급 · .l3 고급) */
+.lv {
+  display:inline-block;
+  font-size:12px;
+  font-weight:700;
+  padding:2px 9px;
+  border-radius:3px;
+  color:#fff;
+}
+.l1 {
+  background:var(--l1);
+}
+.l2 {
+  background:var(--l2);
+}
+.l3 {
+  background:var(--l3);
+}
+/* 직무 태그 (기획, 디자인 …) · .rl.tdo = '해야할 일' 태그 */
+.rl {
+  display:inline-block;
+  font-size:12px;
+  font-weight:700;
+  padding:1px 9px;
+  border:1px solid var(--ink);
+  border-radius:20px;
+  margin:2px 4px 0 0;
+}
+.rl.tdo {
+  border-color:var(--red);
+  color:var(--red);
+}
+/* [모집 직무] 다 구한 직무 = 회색 글자 · 회색 테두리 */
+.rl.off,
+button.rl.off:disabled {
+  border-color:var(--line);
+  color:var(--mute);
+  font-weight:500;
+  opacity:1;
+}
+/* .m 흐린 작은 글자 · .red 빨간 글자 */
+.m {
+  color:var(--mute);
+  font-size:13px;
+}
+.red {
+  color:var(--red);
+  font-weight:700;
+}
+/* 공모전 포스터 카드 (그라데이션 배경) */
+.poster {
+  position:relative;
+  aspect-ratio:4/3;
+  border-radius:6px;
+  color:#fff;
+  padding:18px;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-end;
+  gap:2px;
+  cursor:pointer;
+  overflow:hidden;
+  border:0;
+  text-align:left;
+  width:100%;
+}
+.poster>* {
+  position:relative;
+  z-index:1;
+}
+.poster b {
+  font-size:20px;
+  line-height:1.3;
+  font-weight:900;
+  letter-spacing:-.8px;
+}
+/* 탭 버튼 줄 (게시판 단계, 팀채팅 탭 등). 고른 탭은 .on · .tp = 탭 바로 밑 상자 */
+.tabs {
+  display:flex;
+  border-bottom:2px solid var(--ink);
+  flex-wrap:wrap;
+  margin-top:12px;
+}
+.tabs button {
+  background:none;
+  border:0;
+  padding:10px 20px;
+  font-weight:700;
+  color:var(--mute);
+}
+.tabs button.on {
+  background:var(--ink);
+  color:var(--bg);
+}
+.tp {
+  border-top:0;
+  border-radius:0 0 6px 6px;
+}
+/* ===== 입력 칸 · 가로 한 줄 배치(.row) ===== */
+.row {
+  display:flex;
+  gap:8px;
+  margin-top:10px;
+  align-items:center;
+  flex-wrap:wrap;
+}
+label {
+  display:block;
+  font-size:13px;
+  color:var(--mute);
+  margin:8px 0 4px;
+}
+input,
+textarea,
+select {
+  width:100%;
+  border:1px solid var(--line);
+  background:var(--bg);
+  color:var(--ink);
+  border-radius:4px;
+  padding:9px 12px;
+  font:inherit;
+}
+.row input,
+.row select {
+  flex:1;
+  min-width:120px;
+  width:auto;
+}
+input[type=checkbox] {
+  width:auto;
+}
+/* .it = 목록 한 줄 (왼쪽 내용, 오른쪽 버튼) · .empty = "없어요" 안내 */
+.it {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  padding:11px 0;
+  border-bottom:1px solid var(--line);
+}
+.it:last-child {
+  border:0;
+}
+.it b {
+  display:block;
+}
+.empty {
+  color:var(--mute);
+  padding:14px 0;
+}
+/* .two = 두 칸 나란히 (좁은 화면에서는 한 칸) */
+.two {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:20px;
+}
+.two>.box {
+  min-width:0;
+}
+@media(max-width:860px) {
+  .two {
+    grid-template-columns:1fr;
+  }
+}
+
+/* ===== 달력 (팀채팅 · 마이페이지 캘린더) =====
+   .ch 위쪽 "2026년 11월 ‹ ›" · .cal 날짜 칸들 · .d.t 고른 날짜 · .cal i 일정 색 점 */
+.ch {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:10px;
+}
+.sb {
+  border:1px solid var(--line);
+  background:var(--bg);
+  color:var(--ink);
+  padding:3px 12px;
+  border-radius:4px;
+}
+.cal {
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  gap:4px;
+  text-align:center;
+}
+.cal .w {
+  font-size:12px;
+  color:var(--mute);
+}
+.cal .d {
+  min-height:50px;
+  border-radius:4px;
+  padding:4px;
+  font-size:13px;
+  background:var(--soft);
+  cursor:pointer;
+}
+.cal .d.e {
+  background:none;
+  cursor:default;
+}
+.cal .d.t {
+  outline:2px solid var(--red);
+}
+.cal i {
+  display:inline-block;
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  margin:2px 1px 0;
+}
+/* ===== 팀채팅: 채팅 창과 말풍선 (.mg.me = 내가 보낸 것) · .ck 작은 체크 버튼 ===== */
+.msgs {
+  height:360px;
+  overflow-y:auto;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  padding:4px 2px 10px;
+}
+.mg {
+  max-width:75%;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+.mg.me {
+  align-self:flex-end;
+  align-items:flex-end;
+}
+.mg small {
+  color:var(--mute);
+  font-size:12px;
+}
+.bb {
+  background:var(--soft);
+  padding:9px 14px;
+  border-radius:14px 14px 14px 2px;
+}
+.mg.me .bb {
+  background:var(--red);
+  color:#fff;
+  border-radius:14px 14px 2px 14px;
+}
+.ck {
+  border:0;
+  background:none;
+  color:var(--mute);
+  font-size:12px;
+  padding:0;
+}
+.ck.on {
+  color:var(--l1);
+  font-weight:700;
+}
+/* 공지 첨부 이미지 */
+.nt img {
+  max-width:100%;
+  max-height:220px;
+  border-radius:4px;
+  margin-top:6px;
+}
+/* ===== 팀채팅: 투표 막대 (.vf = 표 수만큼 차오르는 부분) ===== */
+.vb {
+  position:relative;
+  display:flex;
+  justify-content:space-between;
+  width:100%;
+  margin-top:8px;
+  border:1px solid var(--line);
+  background:var(--bg);
+  color:var(--ink);
+  padding:9px 14px;
+  border-radius:4px;
+  overflow:hidden;
+}
+.vb.on {
+  border-color:var(--red);
+}
+.vf {
+  position:absolute;
+  inset:0 auto 0 0;
+  background:rgba(231,27,27,.15);
+}
+.vb span {
+  position:relative;
+}
+/* (.avt · .avb는 지금 js에서 안 쓰는 예전 시간 조율 표 스타일) */
+.avt {
+  border-collapse:collapse;
+  width:100%;
+  table-layout:fixed;
+}
+.avt tr>:first-child {
+  width:72px;
+}
+.avt th {
+  font-size:12px;
+  padding:4px;
+  color:var(--mute);
+}
+.avt td {
+  padding:3px;
+}
+.avb {
+  width:100%;
+  height:36px;
+  border:1px solid var(--line);
+  border-radius:4px;
+  padding:0 2px;
+  color:var(--ink);
+  font-size:13px;
+  white-space:nowrap;
+  overflow:hidden;
+}
+.avb.best {
+  outline:2px solid var(--red);
+}
+/* ===== 마이페이지: 별점 · 후기 별점 고르기(.rate) ===== */
+.stars {
+  color:#f5a300;
+  letter-spacing:2px;
+}
+.rate button {
+  background:none;
+  border:0;
+  font-size:24px;
+  color:var(--line);
+  padding:0 2px;
+}
+.rate button.on {
+  color:#f5a300;
+}
+/* 상태 딱지 (.st.a 초록 · .st.w 주황 · .st.c 파랑) */
+.st {
+  font-size:12px;
+  font-weight:700;
+  padding:2px 10px;
+  border-radius:3px;
+  color:#fff;
+  margin-right:6px;
+}
+.st.a {
+  background:var(--l1);
+}
+.st.w {
+  background:var(--l2);
+}
+.st.c {
+  background:#2b6de0;
+}
+/* 작은 소제목 (예: 수상내역, 받은 신청서) */
+.sh {
+  font-weight:700;
+  margin:14px 0 2px;
+}
+/* ===== 맨 아래 안내 문구 ===== */
+footer {
+  background:var(--soft);
+  padding:26px 0;
+  color:var(--mute);
+  font-size:13px;
+  margin-top:60px;
+}
+/* ===== 팝업 창: .md 어두운 배경 · .bx 창 · .on 붙으면 보임 ===== */
+.md {
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.55);
+  display:none;
+  place-items:center;
+  z-index:60;
+  padding:20px;
+}
+.md.on {
+  display:grid;
+}
+.bx {
+  background:var(--bg);
+  border-radius:8px;
+  padding:24px;
+  max-width:440px;
+  width:100%;
+  max-height:90vh;
+  overflow:auto;
+}
+/* ===== 아래쪽 알림 (toast) · .on 붙으면 보임 ===== */
+.toast {
+  position:fixed;
+  left:50%;
+  bottom:calc(24px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%);
+  background:var(--ink);
+  color:var(--bg);
+  padding:10px 20px;
+  border-radius:30px;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .2s;
+  z-index:70;
+}
+.toast.on {
+  opacity:1;
+}
+/* 채팅 말풍선 우클릭 메뉴 */
+.ctx {
+  position:fixed;
+  display:none;
+  z-index:65;
+  min-width:130px;
+  background:var(--bg);
+  border:1px solid var(--line);
+  border-radius:6px;
+  box-shadow:0 6px 20px rgba(0,0,0,.18);
+  padding:4px;
+}
+.ctx.on {
+  display:block;
+}
+.ctx button {
+  display:block;
+  width:100%;
+  border:0;
+  background:none;
+  color:var(--red);
+  font-weight:700;
+  text-align:left;
+  padding:8px 12px;
+  border-radius:4px;
+}
+.ctx button:hover,
+.ctx button:focus-visible {
+  background:var(--soft);
+}
+/* 팀원 시간 조율: 1시간 칸 (6칸 × 4줄) */
+.hg {
+  display:grid;
+  grid-template-columns:repeat(6,1fr);
+  gap:4px;
+}
+.hb {
+  position:relative;
+  border:1px solid var(--line);
+  border-radius:4px;
+  padding:6px 2px;
+  font-size:12px;
+  line-height:1.35;
+  color:var(--ink);
+  background:var(--bg);
+}
+.hb b {
+  display:block;
+  font-size:13px;
+}
+.hb.mine {
+  border-color:var(--red);
+}
+.hb.best {
+  outline:2px solid var(--red);
+  outline-offset:-1px;
+}
+/* 마우스를 올리면 가능한 사람 이름 말풍선 */
+.hb::after {
+  content:attr(data-tip);
+  position:absolute;
+  left:50%;
+  bottom:calc(100% + 6px);
+  transform:translateX(-50%);
+  background:var(--ink);
+  color:var(--bg);
+  padding:7px 10px;
+  border-radius:6px;
+  font-size:12px;
+  font-weight:400;
+  line-height:1.5;
+  text-align:left;
+  white-space:pre;
+  z-index:20;
+  pointer-events:none;
+  opacity:0;
+  visibility:hidden;
+  transition:opacity .12s;
+}
+.hb:hover::after,
+.hb:focus-visible::after {
+  opacity:1;
+  visibility:visible;
+}
+/* 양 끝 칸은 말풍선이 화면 밖으로 나가지 않게 */
+.hb:nth-child(6n+1)::after {
+  left:0;
+  transform:none;
+}
+.hb:nth-child(6n)::after {
+  left:auto;
+  right:0;
+  transform:none;
+}
+@media (max-width:520px) {
+  .hg {
+    grid-template-columns:repeat(4,1fr);
+  }
+  .hb:nth-child(6n+1)::after,
+  .hb:nth-child(6n)::after {
+    left:50%;
+    right:auto;
+    transform:translateX(-50%);
+  }
+  .hb:nth-child(4n+1)::after {
+    left:0;
+    transform:none;
+  }
+  .hb:nth-child(4n)::after {
+    left:auto;
+    right:0;
+    transform:none;
+  }
+}
+
+/* ───────── 게시판 상세 · 주요공모전 (게시판/주요공모전 파트) ───────── */
+.bc {
+  margin:26px 0 0;
+  font-size:13px;
+  color:var(--mute);
+}
+.bc a:hover {
+  color:var(--red);
+}
+.dh {
+  padding:4px 0 18px;
+  border-bottom:2px solid var(--ink);
+  margin-bottom:20px;
+}
+.dh a.m:hover {
+  color:var(--red);
+}
+.dv {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 320px;
+  gap:20px;
+  align-items:start;
+}
+@media(max-width:860px) {
+  .dv {
+    grid-template-columns:1fr;
+  }
+}
+.side {
+  position:sticky;
+  top:calc(env(safe-area-inset-top,0px) + 90px);
+}
+h3.bh {
+  margin:0 0 10px;
+  font-size:17px;
+  padding-left:10px;
+  border-left:4px solid var(--red);
+  line-height:1.2;
+}
+.ib {
+  display:grid;
+  grid-template-columns:80px 1fr;
+  gap:8px 12px;
+  margin:14px 0 0;
+  font-size:14px;
+}
+.ib dt {
+  color:var(--mute);
+}
+.ib dd {
+  margin:0;
+}
+button.rl {
+  background:none;
+  color:var(--ink);
+  cursor:pointer;
+}
+button.rl.rb:hover:not(:disabled) {
+  border-color:var(--red);
+  color:var(--red);
+}
+.cnt {
+  text-align:right;
+  margin:4px 0 0;
+}
+.cb {
+  position:relative;
+  border-radius:6px;
+  color:#fff;
+  padding:30px 30px 26px;
+  margin-top:12px;
+  overflow:hidden;
+}
+.cb>* {
+  position:relative;
+  z-index:1;
+}
+.cb h2 {
+  margin:4px 0 2px;
+  font-size:32px;
+  font-weight:900;
+  letter-spacing:-1px;
+  line-height:1.25;
+}
+@media(max-width:700px) {
+  .cb h2 {
+    font-size:24px;
+  }
+}
+.rr {
+  width:100%;
+  background:none;
+  border:0;
+  border-bottom:1px solid var(--line);
+  color:var(--ink);
+  text-align:left;
+  padding:10px 8px;
+  border-radius:4px;
+}
+.rr:hover,
+.rr.on {
+  background:var(--soft);
+}
+.rr.on .rl {
+  border-color:var(--red);
+  color:var(--red);
+}
+.card h3 a:hover {
+  color:var(--red);
+}
+
+/* ===== 홈(메인) 전용: page-home.js ===== */
+/* 빨간 배너 위 테두리 버튼 (회원가입) */
+.btn.ow {
+  background:none;
+  color:#fff;
+  border-color:#fff;
+}
+/* 슬라이드 ‹ › 버튼 (제목 줄 오른쪽) */
+.sl {
+  display:flex;
+  gap:4px;
+  margin-left:auto;
+}
+.sl + a {
+  margin-left:8px;
+}
+.sl button {
+  width:30px;
+  height:30px;
+  border:1px solid var(--line);
+  background:var(--bg);
+  color:var(--ink);
+  border-radius:50%;
+  font-size:18px;
+  line-height:1;
+}
+/* 옆으로 넘기는 카드 줄 */
+.track {
+  display:flex;
+  gap:16px;
+  overflow-x:auto;
+  scroll-snap-type:x mandatory;
+  padding-bottom:6px;
+}
+.track > * {
+  flex:0 0 280px;
+  scroll-snap-align:start;
+}
+/* 홈 공모전 카드 */
+.cc {
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  color:inherit;
+  text-decoration:none;
+}
+.cc .top {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+.cc h3 {
+  margin:0;
+  font-size:17px;
+}
+.cc .desc {
+  margin:0;
+  color:var(--mute);
+  font-size:14px;
+}
+/* D-day 딱지: hot = 7일 이내, closed = 마감 */
+.dday {
+  font-size:12px;
+  font-weight:700;
+  padding:2px 8px;
+  border-radius:10px;
+  background:var(--soft);
+}
+.dday.hot {
+  background:var(--red);
+  color:#fff;
+}
+.dday.closed {
+  color:var(--mute);
+}
+/* 홈 캘린더 색 설명 줄 */
+.lg {
+  display:flex;
+  gap:14px;
+  font-size:13px;
+  color:var(--mute);
+  margin-bottom:10px;
+}
+.lg i {
+  font-style:normal;
+}
+
+/* ===== [공지·알림] 메뉴 오른쪽 📢 🔔 아이콘 · 홈 공지 줄 · 공지/알림 창 (notice.js) ===== */
+.hdi {
+  display:flex;
+  gap:2px;
+  flex:none;
+}
+.hi {
+  position:relative;
+  background:none;
+  border:0;
+  border-radius:50%;
+  padding:8px;
+  font-size:21px;
+  line-height:1;
+  cursor:pointer;
+}
+.hi:hover,
+.hi:focus-visible {
+  background:var(--soft);
+}
+/* 안 읽은 알림 개수 (빨간 동그라미) */
+.hi .dot {
+  position:absolute;
+  top:1px;
+  right:-1px;
+  min-width:17px;
+  height:17px;
+  padding:0 4px;
+  box-sizing:border-box;
+  border-radius:9px;
+  background:var(--red);
+  color:#fff;
+  font-size:10px;
+  font-style:normal;
+  font-weight:700;
+  line-height:17px;
+  text-align:center;
+}
+/* 홈 맨 위 최신 공지 한 줄 */
+.ntb {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  margin:12px 0;
+  padding:10px 14px;
+  border:0;
+  border-radius:8px;
+  background:var(--soft);
+  color:var(--ink);
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+}
+.ntb b {
+  color:var(--red);
+  white-space:nowrap;
+}
+.ntb span:first-of-type {
+  flex:1;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+/* 공지 목록 창: 누르면 내용이 펼쳐짐 */
+.annl {
+  max-height:60vh;
+  overflow:auto;
+  border-top:1px solid var(--line);
+}
+.annl details {
+  border-bottom:1px solid var(--line);
+  padding:10px 2px;
+}
+.annl summary {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  cursor:pointer;
+}
+.annl summary b {
+  flex:1;
+}
+.annl p {
+  margin:8px 0 2px;
+  white-space:pre-wrap;
+  line-height:1.6;
+}
+.annl .pin {
+  padding:1px 6px;
+  border-radius:4px;
+  background:var(--red);
+  color:#fff;
+  font-size:11px;
+  font-weight:700;
+}
+/* 알림 목록 창: 안 읽은 알림(.new)은 진하게 + 왼쪽 빨간 점 */
+.nfl {
+  max-height:60vh;
+  overflow:auto;
+  border-top:1px solid var(--line);
+}
+.nfi {
+  position:relative;
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  width:100%;
+  padding:12px 4px 12px 20px;
+  border:0;
+  border-bottom:1px solid var(--line);
+  background:none;
+  color:var(--mute);
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+}
+.nfi:hover {
+  background:var(--soft);
+}
+.nfi.new {
+  color:var(--ink);
+  font-weight:500;
+}
+.nfi.new::before {
+  content:"";
+  position:absolute;
+  left:6px;
+  top:20px;
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:var(--red);
+}
+.nfi .m {
+  flex:none;
+  font-size:12px;
+}
+@media(max-width:700px) {
+  .hi {
+    padding:6px;
+    font-size:18px;
+  }
+}
+
+/* ───────── [초대] 받은 초대 카드 · 내 초대 링크 · 회원 프로필 동그라미 (invite.js) ───────── */
+.ivc {
+  border:1px solid var(--line);
+  border-left:4px solid var(--red);
+  border-radius:6px;
+  padding:12px 14px;
+  margin-top:10px;
+  background:var(--bg);
+}
+.ivm {
+  margin:8px 0 0;
+  padding:8px 12px;
+  background:var(--soft);
+  border-radius:6px;
+  font-weight:500;
+}
+.lnk {
+  border:0;
+  background:none;
+  padding:0;
+  color:var(--red);
+  font:inherit;
+  text-decoration:underline;
+  cursor:pointer;
+}
+.ivl {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);
+  gap:16px;
+  align-items:center;
+  margin-top:20px;
+}
+@media(max-width:860px) {
+  .ivl {
+    grid-template-columns:1fr;
+  }
+}
+.ava {
+  width:48px;
+  height:48px;
+  border-radius:50%;
+  flex:none;
+  object-fit:cover;
+  background:var(--soft);
+  color:var(--mute);
+  display:inline-grid;
+  place-items:center;
+  font-weight:700;
+}
+.ava-l {
+  width:80px;
+  height:80px;
+  font-size:32px;
+}
+
+/* ───────── [대시보드] 마이페이지 '내 활동 한눈에' (dashboard.js) ───────── */
+/* 도넛 색 3개는 색약 검사(validate_palette.js, 모든 조합)를 통과한 값. 4번째부터는 '기타' 회색으로 묶음 */
+.dsh {
+  --s1:#2a78d6;
+  --s2:#eb6834;
+  --s3:#1baf7a;
+  --so:#a3a29b;
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+  gap:20px;
+  margin-top:20px;
+}
+@media (prefers-color-scheme:dark) {
+  :root:where(:not([data-theme="light"])) .dsh {
+    --s1:#3987e5;
+    --s2:#d95926;
+    --s3:#199e70;
+    --so:#6b6a64;
+  }
+}
+:root[data-theme="dark"] .dsh {
+  --s1:#3987e5;
+  --s2:#d95926;
+  --s3:#199e70;
+  --so:#6b6a64;
+}
+.dsh .box {
+  min-width:0;
+}
+.dnut {
+  display:flex;
+  align-items:center;
+  gap:16px;
+  flex-wrap:wrap;
+}
+.dnut svg {
+  flex:none;
+}
+.dseg {
+  transition:stroke-width .12s;
+  cursor:default;
+}
+.dseg:hover {
+  stroke-width:22;
+}
+.dnum {
+  font-size:26px;
+  font-weight:900;
+  fill:var(--ink);
+}
+.dlab {
+  font-size:11px;
+  fill:var(--mute);
+}
+.dleg {
+  list-style:none;
+  margin:0;
+  padding:0;
+  flex:1;
+  min-width:140px;
+}
+.dleg li {
+  display:grid;
+  grid-template-columns:12px 1fr auto 40px;
+  align-items:center;
+  gap:8px;
+  padding:5px 0;
+  border-bottom:1px solid var(--line);
+  font-size:14px;
+}
+.dleg li:last-child {
+  border-bottom:0;
+}
+.dleg i {
+  width:12px;
+  height:12px;
+  border-radius:3px;
+}
+.dleg .m {
+  text-align:right;
+}
+.dtiles {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+.dtile {
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:10px 12px;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+.dtile b {
+  font-size:26px;
+  font-weight:900;
+  line-height:1.15;
+}
+.dtile span {
+  font-size:13px;
+}
+.dup {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  border:0;
+  border-bottom:1px solid var(--line);
+  background:none;
+  color:var(--ink);
+  text-align:left;
+  padding:8px 4px;
+  border-radius:4px;
+  cursor:pointer;
+}
+.dup:last-of-type {
+  border-bottom:0;
+}
+.dup:hover {
+  background:var(--soft);
+}
+.dup .dday {
+  flex:none;
+  min-width:52px;
+  text-align:center;
+}
+.dtx {
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+}
+.dtx b {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+/* ───────── [모집 직무] 모집글 작성 · 수정 화면의 직무 줄 (roles.js) ───────── */
+.rsr {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  flex-wrap:wrap;
+  padding:8px 12px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  margin-top:6px;
+}
+.rsr.off .rsc:first-child {
+  color:var(--mute);
+}
+.rsc {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin:0;
+  cursor:pointer;
+  font-weight:700;
+  min-width:110px;
+}
+.rsc input {
+  width:auto;
+  margin:0;
+}
+.rsd {
+  font-weight:500;
+  min-width:0;
+}
+.rsn {
+  display:flex;
+  align-items:center;
+  gap:4px;
+}
+.rsn input {
+  width:64px;
+  margin:0;
+}
+.rsx {
+  margin-left:auto;
+}

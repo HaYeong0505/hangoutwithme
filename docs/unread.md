@@ -12,8 +12,11 @@
 |---|---|---|
 | `db/schema/04_team.sql` | 맨 아래 `team_read` 표 | 누가 어느 팀에서 몇 번 메시지까지 읽었는지 |
 | `api/team/room.js` | 팀채팅 `router.get("/api/teams/:pid", …)` 안 `[안 읽은 채팅]` 줄들 | `?seen=1`이면 읽음 저장 · 메시지마다 안 읽은 사람 수 `ur` |
-| `js/actions.js` | `loadRoom()` 안 `[안 읽은 채팅]` | 채팅 탭을 보고 있을 때만 `?seen=1` 붙여서 불러오기 |
-| `js/page-team.js` | `pTeam()` 채팅 탭 말풍선 아래 시각 앞 | 빨간 숫자 `m.ur` (팀채팅 담당 파일) |
+| `client/src/act.jsx` | `loadRoom()` 안 `[안 읽은 채팅]` | 채팅 탭을 보고 있을 때만 `?seen=1` 붙여서 불러오기 |
+| `client/src/pages/Team.jsx` | `pTeam()` 채팅 탭 말풍선 아래 시각 앞 | 빨간 숫자 `m.ur` (팀채팅 담당 파일) |
+
+
+> ⚠️ **2026-12-06 화면을 React로 바꿈 (react 가지).** 이 문서에 나오는 화면 파일은 `client/src/`로 옮겨졌어요 (`js/…` → `client/src/…`, 대응표는 [react.md](react.md)). 함수 · 버튼 이름(`data-a`)과 서버 API는 그대로이고, 화면 함수가 HTML 글자 대신 JSX를 돌려줘요.
 
 ---
 

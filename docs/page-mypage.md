@@ -1,4 +1,4 @@
-# js/page-mypage.js — 마이페이지
+# client/src/pages/MyPage.jsx — 마이페이지
 
 **담당:** 팀원3
 
@@ -11,6 +11,9 @@
 | 캘린더 | 위 데이터 + 팀채팅 일정을 모아서 보여 주기만 함 |
 | 프로필 사진 | ✅ 서버 (`/api/me/photo`, 파일은 `uploads/`) |
 | 완료된 프로젝트 · 후기 · 별점 | ✅ 서버 (`/api/my/done`, `/api/my/reviews`, `/api/reviews`) → `S.done`, `S.gv`, `S.rv` |
+
+
+> ⚠️ **2026-12-06 화면을 React로 바꿈 (react 가지).** 이 문서에 나오는 화면 파일은 `client/src/`로 옮겨졌어요 (`js/…` → `client/src/…`, 대응표는 [react.md](react.md)). 함수 · 버튼 이름(`data-a`)과 서버 API는 그대로이고, 화면 함수가 HTML 글자 대신 JSX를 돌려줘요.
 
 ---
 

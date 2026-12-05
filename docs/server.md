@@ -34,7 +34,7 @@
 | `middleware/session.js` | 로그인 상태를 쿠키로 기억 `createSessionMiddleware()` · 세션 비밀 키 · 세션을 `sessions` 표에 저장하는 `DbStore` |
 | `middleware/auth.js` | 문지기: `requireUser` · `requireAdmin` · `requireMember` (+ `viewer` · `isLocal` · `deny`) |
 | `middleware/upload.js` | 파일 받기 `rawFile(MB)` · 너무 크면 알려 주는 `uploadError(이름, MB)` |
-| `middleware/public.js` | 화면 파일만 공개: `index.html` · `css/` · `js/` · `logo.png` |
+| `middleware/public.js` | 화면 파일만 공개: React 빌드 결과 `client/dist`(`index.html` · `/assets/`) · `logo.png` |
 | `middleware/error.js` | 처리 못 한 오류를 JSON으로 안내 (중복 요청은 409, 그 밖은 500). 자세한 내용은 서버 창에만 |
 
 **API (`api/`, 파일 하나 = 기능 하나)**
@@ -306,6 +306,6 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 - [계정 찾기] 아이디 · 비밀번호 찾기는 **결과를 가입한 이메일로만** 보내고, 화면 답은 아이디 · 이메일이 맞든 틀리든 같음. 인증 코드는 서버 메모리에 해시로만(10분, 5번 틀리면 삭제), 같은 요청은 1분에 1번
 - **관리자는 localhost에서만** 로그인됨 (`isLocal`, `adminBlocked`). 터널로 들어오면 일반 오류로 거절. Nginx를 거친 요청(`X-Forwarded-For`)도 거절 → 관리자는 `http://localhost:3000` 직접 ([nginx.md](nginx.md))
 - 세션 비밀 키는 코드에 없음. 처음 실행 때 만들어서 DB(`app_settings`)에 보관. DB 접속 정보는 `.env` → **.env와 DB 내보내기 파일은 GitHub에 올리면 안 됨**
-- 공개하는 파일은 `index.html`, `css/`, `js/`, `logo.png`만. .env · server.js · lib/ · middleware/ · api/ · db/는 주소로 못 엶 (`middleware/public.js`)
+- 공개하는 파일은 `client/dist`(React 빌드 결과)와 `logo.png`만. .env · server.js · lib/ · middleware/ · api/ · db/는 주소로 못 엶 (`middleware/public.js`)
 - 업로드 파일은 확장자로 형식을 정하고, 팀원만 열 수 있음
 - 프로필 사진은 **파일 내용**으로 png/jpg인지 확인(`photoExt`)하고, 본인과 지원받은 팀장만 열 수 있음. 응답은 `no-cache`라 다른 계정으로 바꿔 로그인하면 브라우저도 다시 확인함

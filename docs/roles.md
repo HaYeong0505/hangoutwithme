@@ -1,8 +1,11 @@
-# js/roles.js — 🧩 모집 직무 (직무별 인원 · 다 구함)
+# client/src/features/roles.jsx — 🧩 모집 직무 (직무별 인원 · 다 구함)
 
 **담당:** 공용 (새 파일). 게시판(page-board.js) 작성 화면 · 카드 · 상세가 여기 함수를 씀
 
 [← 목차](README.md)
+
+
+> ⚠️ **2026-12-06 화면을 React로 바꿈 (react 가지).** 이 문서에 나오는 화면 파일은 `client/src/`로 옮겨졌어요 (`js/…` → `client/src/…`, 대응표는 [react.md](react.md)). 함수 · 버튼 이름(`data-a`)과 서버 API는 그대로이고, 화면 함수가 HTML 글자 대신 JSX를 돌려줘요.
 
 ---
 

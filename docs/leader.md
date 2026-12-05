@@ -1,4 +1,4 @@
-# js/leader.js — 👤 팀장 프로필 보기
+# client/src/features/leader.jsx — 👤 팀장 프로필 보기
 
 **담당:** 마이페이지 (새 파일). 버튼은 모집글 상세(게시판 담당 파일)에 한 줄
 
@@ -8,9 +8,12 @@
 
 | 파일 | 위치 | 내용 |
 |---|---|---|
-| `js/leader.js` | 파일 전체 | "팀장 OOO ›" 버튼 `ldName()` · 프로필 창 `ldBox()` · 버튼 동작 `ldAct()` |
+| `client/src/features/leader.jsx` | 파일 전체 | "팀장 OOO ›" 버튼 `ldName()` · 프로필 창 `ldBox()` · 버튼 동작 `ldAct()` |
 | `api/leader.js` | 파일 전체 | `GET /api/posts/:id/leader` · `GET /api/posts/:id/leader/photo` |
-| `js/page-board.js` | `pPost()` 팀 이름 아래 "팀원 2/4명" 앞 | `ldName(t)` 한 줄 (게시판 담당 파일, `[팀장 프로필]` 주석) |
+| `client/src/pages/Board.jsx` | `pPost()` 팀 이름 아래 "팀원 2/4명" 앞 | `ldName(t)` 한 줄 (게시판 담당 파일, `[팀장 프로필]` 주석) |
+
+
+> ⚠️ **2026-12-06 화면을 React로 바꿈 (react 가지).** 이 문서에 나오는 화면 파일은 `client/src/`로 옮겨졌어요 (`js/…` → `client/src/…`, 대응표는 [react.md](react.md)). 함수 · 버튼 이름(`data-a`)과 서버 API는 그대로이고, 화면 함수가 HTML 글자 대신 JSX를 돌려줘요.
 
 ---
 

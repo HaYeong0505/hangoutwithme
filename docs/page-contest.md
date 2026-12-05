@@ -1,4 +1,4 @@
-# js/page-contest.js — 주요공모전
+# client/src/pages/Contest.jsx — 주요공모전
 
 **담당:** 팀원1
 
@@ -6,6 +6,9 @@
 
 공모전 데이터는 `data.js`의 `C` (코드에 직접 적힌 4개), 팀은 서버에서 받은 `TM`.
 팀이 어느 공모전 건지는 `t.cid` (actions.js의 `loadAll`이 붙임).
+
+
+> ⚠️ **2026-12-06 화면을 React로 바꿈 (react 가지).** 이 문서에 나오는 화면 파일은 `client/src/`로 옮겨졌어요 (`js/…` → `client/src/…`, 대응표는 [react.md](react.md)). 함수 · 버튼 이름(`data-a`)과 서버 API는 그대로이고, 화면 함수가 HTML 글자 대신 JSX를 돌려줘요.
 
 ---
 

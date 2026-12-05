@@ -1,5 +1,5 @@
 // ===== API: [계정 찾기] 아이디 찾기 · 비밀번호 찾기 (메일) =====
-// 화면은 js/account.js, 메일 보내기는 lib/mail.js. 설명: docs/account.md · docs/mail.md
+// 화면은 client/src/features/account.jsx, 메일 보내기는 lib/mail.js. 설명: docs/account.md · docs/mail.md
 const express = require("express");
 const bcrypt = require("bcrypt");
 const crypto = require("crypto");

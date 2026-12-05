@@ -1,5 +1,5 @@
 // ===== API: [찜] 관심 모집글 =====
-// 화면은 js/fav.js. 찜 목록은 bookmarks 표 (모집글이 지워지면 같이 지워짐). 설명: docs/fav.md
+// 화면은 client/src/features/fav.jsx. 찜 목록은 bookmarks 표 (모집글이 지워지면 같이 지워짐). 설명: docs/fav.md
 const express = require("express");
 const { VISIBLE } = require("../lib/posts");
 const { now } = require("../lib/util");
@@ -7,7 +7,7 @@ const { requireUser } = require("../middleware/auth");
 const { db } = require("../db");
 const router = express.Router();
 
-// [찜] 관심 모집글 (js/fav.js) — 찜 목록은 bookmarks 표 (모집글이 지워지면 같이 지워짐)
+// [찜] 관심 모집글 (client/src/features/fav.jsx) — 찜 목록은 bookmarks 표 (모집글이 지워지면 같이 지워짐)
 // 내 찜 목록 → [모집글 번호] (게시판에서 안 보이는 글 = 탈퇴한 팀장 글 · 남의 블라인드 글은 빼고)
 router.get("/api/my/favs", requireUser, async (req, res) => {
   const rows = (await db.prepare(`SELECT b.pid FROM bookmarks b JOIN posts p ON p.id=b.pid WHERE b.uid=? AND ${VISIBLE} AND (p.blinded=0 OR p.owner=?) ORDER BY b.created_at DESC`).all(req.user.id, req.user.id));

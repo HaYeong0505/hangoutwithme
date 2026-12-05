@@ -1,6 +1,9 @@
-# index.html · css/style.css — 뼈대와 모양
+# index.html · client/src/style.css — 뼈대와 모양
 
 [← 목차](README.md)
+
+
+> ⚠️ **2026-12-06 화면을 React로 바꿈 (react 가지).** 이 문서에 나오는 화면 파일은 `client/src/`로 옮겨졌어요 (`js/…` → `client/src/…`, 대응표는 [react.md](react.md)). 함수 · 버튼 이름(`data-a`)과 서버 API는 그대로이고, 화면 함수가 HTML 글자 대신 JSX를 돌려줘요.
 
 ---
 
@@ -21,21 +24,21 @@
 
 ### 스크립트 순서 ⚠️
 ```html
-<script src="js/util.js"></script>       <!-- 1. 도우미 ($, E, dd …) -->
-<script src="js/data.js"></script>       <!-- 2. 데이터 (C, TM, S …) -->
-<script src="js/page-board.js"></script> <!-- 3. 화면들 -->
+<script src="client/src/util.jsx"></script>       <!-- 1. 도우미 ($, E, dd …) -->
+<script src="client/src/store.js"></script>       <!-- 2. 데이터 (C, TM, S …) -->
+<script src="client/src/pages/Board.jsx"></script> <!-- 3. 화면들 -->
 …
-<script src="js/page-home.js"></script>  <!--    홈: page-board.js보다 뒤 (예전 pHome 덮어씀) -->
-<script src="js/notice.js"></script>     <!--    📢 공지 · 🔔 알림 -->
-<script src="js/invite.js"></script>     <!--    🔗 고유 링크 · 📨 팀 초대 -->
-<script src="js/contest-manage.js"></script> <!-- 🏆 공모전 관리 · 등록 요청 -->
-<script src="js/dashboard.js"></script>  <!--    📊 마이페이지 대시보드 -->
-<script src="js/account.js"></script>    <!--    🔑 내 정보 수정 · 비밀번호 변경 -->
-<script src="js/leader.js"></script>     <!--    👤 팀장 프로필 보기 -->
-<script src="js/fav.js"></script>        <!--    ⭐ 관심 모집글 찜하기 -->
-<script src="js/roles.js"></script>      <!--    🧩 모집 직무 · 인원 · 다 구함 -->
-<script src="js/actions.js"></script>    <!-- 4. 버튼 동작 -->
-<script src="js/main.js"></script>       <!-- 5. 시작 (render 실행) — 꼭 마지막 -->
+<script src="client/src/pages/Home.jsx"></script>  <!--    홈: page-board.js보다 뒤 (예전 pHome 덮어씀) -->
+<script src="client/src/features/notice.jsx"></script>     <!--    📢 공지 · 🔔 알림 -->
+<script src="client/src/features/invite.jsx"></script>     <!--    🔗 고유 링크 · 📨 팀 초대 -->
+<script src="client/src/features/contestManage.jsx"></script> <!-- 🏆 공모전 관리 · 등록 요청 -->
+<script src="client/src/features/dashboard.jsx"></script>  <!--    📊 마이페이지 대시보드 -->
+<script src="client/src/features/account.jsx"></script>    <!--    🔑 내 정보 수정 · 비밀번호 변경 -->
+<script src="client/src/features/leader.jsx"></script>     <!--    👤 팀장 프로필 보기 -->
+<script src="client/src/features/fav.jsx"></script>        <!--    ⭐ 관심 모집글 찜하기 -->
+<script src="client/src/features/roles.jsx"></script>      <!--    🧩 모집 직무 · 인원 · 다 구함 -->
+<script src="client/src/act.jsx"></script>    <!-- 4. 버튼 동작 -->
+<script src="client/src/main.jsx"></script>       <!-- 5. 시작 (render 실행) — 꼭 마지막 -->
 ```
 - 뒤 파일은 앞 파일의 이름을 씀. 순서가 바뀌면 "~ is not defined" 에러
 - 새 `page-*.js`는 `actions.js` 위에 추가

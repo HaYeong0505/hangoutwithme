@@ -1,5 +1,5 @@
 // ===== API: [내 계정] 내 정보 수정 · 비밀번호 변경 =====
-// 마이페이지 개인 프로필, 화면은 js/account.js. 둘 다 지금 비밀번호를 다시 확인함. 아이디는 바꿀 수 없음
+// 마이페이지 개인 프로필, 화면은 client/src/features/account.jsx. 둘 다 지금 비밀번호를 다시 확인함. 아이디는 바꿀 수 없음
 const express = require("express");
 const bcrypt = require("bcrypt");
 const { PW_MIN, PW_MAX, pwOk, isEmail, emailTaken } = require("../lib/account-rules");

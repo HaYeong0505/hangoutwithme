@@ -1,8 +1,11 @@
-# js/main.js — 화면 그리기 · 이벤트 연결
+# client/src/main.jsx — 화면 그리기 · 이벤트 연결
 
 **가장 마지막에 불러오는 파일.** 다른 파일의 함수(`pHome`, `act` …)를 다 써서 화면을 그리고, 클릭·키보드를 연결함.
 
 [← 목차](README.md)
+
+
+> ⚠️ **2026-12-06 화면을 React로 바꿈 (react 가지).** 이 문서에 나오는 화면 파일은 `client/src/`로 옮겨졌어요 (`js/…` → `client/src/…`, 대응표는 [react.md](react.md)). 함수 · 버튼 이름(`data-a`)과 서버 API는 그대로이고, 화면 함수가 HTML 글자 대신 JSX를 돌려줘요.
 
 ---
 

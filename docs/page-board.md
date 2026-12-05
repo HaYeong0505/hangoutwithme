@@ -1,8 +1,11 @@
-# js/page-board.js — 게시판 · 모집글 상세 · 모집글 작성 (+ 예전 홈)
+# client/src/pages/Board.jsx — 게시판 · 모집글 상세 · 모집글 작성 (+ 예전 홈)
 
 **담당:** 팀원1 (홈은 [page-home.js](page-home.md)로 옮겨짐)
 
 [← 목차](README.md)
+
+
+> ⚠️ **2026-12-06 화면을 React로 바꿈 (react 가지).** 이 문서에 나오는 화면 파일은 `client/src/`로 옮겨졌어요 (`js/…` → `client/src/…`, 대응표는 [react.md](react.md)). 함수 · 버튼 이름(`data-a`)과 서버 API는 그대로이고, 화면 함수가 HTML 글자 대신 JSX를 돌려줘요.
 
 ---
 

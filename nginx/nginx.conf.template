@@ -2,14 +2,14 @@
 # 이 파일은 틀(template). npm run nginx:start 가 {{ROOT}}를 이 PC의 프로젝트 폴더로 바꿔서
 # C:\nginx\conf\hangoutwithme.conf 로 만든 뒤 Nginx를 켬. (직접 고칠 때는 이 틀을 고치기)
 #
-# 흐름: 브라우저 / Cloudflare 터널 → Nginx(80번) ─┬─ css · js · logo.png : Nginx가 프로젝트 폴더에서 바로 보냄
+# 흐름: 브라우저 / Cloudflare 터널 → Nginx(80번) ─┬─ /assets/(React 빌드 결과) · logo.png : Nginx가 바로 보냄
 #                                                 └─ 나머지(화면 index.html, /api/...) : Node 서버(3000번)로 넘김
 #
 # 보안
 # - 이 PC 안에서만 접속받음(127.0.0.1:80). 같은 와이파이의 다른 컴퓨터는 못 들어옴. 밖에서는 터널로만
 # - Node에 X-Forwarded-For를 붙여 보냄 → Node는 "Nginx를 거친 요청 = 밖에서 온 요청"으로 보고 관리자 로그인을 막음
 #   (관리자는 Nginx를 거치지 않고 http://localhost:3000 으로 직접 접속)
-# - 공개하는 파일은 css/ · js/ · logo.png 뿐. .env · server.js · db/ 같은 파일은 Node가 404로 막음
+# - 공개하는 파일은 client/dist/assets/ · logo.png 뿐. .env · server.js · db/ 같은 파일은 Node가 404로 막음
 
 worker_processes  1;
 error_log  logs/hangoutwithme-error.log;
@@ -40,11 +40,10 @@ http {
         listen       127.0.0.1:80;
         server_name  _;
 
-        # 화면 파일: Nginx가 직접 보냄 (Node는 API에만 집중). no-cache = 브라우저가 항상 최신 파일인지 확인
-        root {{ROOT}};
-        location /css/ { add_header Cache-Control "no-cache"; try_files $uri =404; }
-        location /js/  { add_header Cache-Control "no-cache"; try_files $uri =404; }
-        location = /logo.png { try_files $uri =404; }
+        # 화면 파일: Nginx가 직접 보냄 (Node는 API에만 집중)
+        # /assets/ = npm run build가 만든 React 결과물. 파일 이름에 지문(해시)이 붙어 내용이 바뀌면 이름도 바뀌니 오래 캐시
+        location /assets/ { root {{ROOT}}/client/dist; expires 1y; add_header Cache-Control "public, immutable"; try_files $uri =404; }
+        location = /logo.png { root {{ROOT}}; try_files $uri =404; }
 
         # 나머지는 전부 Node로 (index.html · /api/... · 업로드 · 사진)
         location / {

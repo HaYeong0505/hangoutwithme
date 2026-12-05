@@ -1,4 +1,6 @@
 node_modules/
+# React 빌드 결과 (npm run build로 언제든 다시 만들 수 있음)
+client/dist/
 data.db
 data.db-journal
 data.db-wal

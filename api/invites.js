@@ -1,5 +1,5 @@
 // ===== API: [초대] 팀 초대 보내기 · 받은 초대 수락/거절 =====
-// 화면은 js/invite.js. 설명: docs/invite.md
+// 화면은 client/src/features/invite.jsx. 설명: docs/invite.md
 const express = require("express");
 const { codeOf, byCode, linkable } = require("../lib/links");
 const { notify, tn } = require("../lib/notify");

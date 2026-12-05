@@ -1,9 +1,12 @@
-# js/page-admin.js — 관리자
+# client/src/pages/Admin.jsx — 관리자
 
 [← 목차](README.md)
 
 관리자 계정(`role==="admin"`)만 메뉴에 "관리자"가 보임. **관리자 로그인은 이 PC의 localhost에서만 됨.**
 > 화면에서 숨기는 건 편의. 진짜 권한 검사는 서버의 `/api/admin/*` (`requireAdmin`).
+
+
+> ⚠️ **2026-12-06 화면을 React로 바꿈 (react 가지).** 이 문서에 나오는 화면 파일은 `client/src/`로 옮겨졌어요 (`js/…` → `client/src/…`, 대응표는 [react.md](react.md)). 함수 · 버튼 이름(`data-a`)과 서버 API는 그대로이고, 화면 함수가 HTML 글자 대신 JSX를 돌려줘요.
 
 ---
 

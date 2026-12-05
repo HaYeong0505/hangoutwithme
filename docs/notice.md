@@ -1,8 +1,11 @@
-# js/notice.js — 📢 사이트 공지사항 · 🔔 알림함
+# client/src/features/notice.jsx — 📢 사이트 공지사항 · 🔔 알림함
 
 **담당:** 공용 (새 파일). 관리자 '공지 관리' 탭 화면도 여기 있음
 
 [← 목차](README.md)
+
+
+> ⚠️ **2026-12-06 화면을 React로 바꿈 (react 가지).** 이 문서에 나오는 화면 파일은 `client/src/`로 옮겨졌어요 (`js/…` → `client/src/…`, 대응표는 [react.md](react.md)). 함수 · 버튼 이름(`data-a`)과 서버 API는 그대로이고, 화면 함수가 HTML 글자 대신 JSX를 돌려줘요.
 
 ---
 
@@ -28,7 +31,7 @@
 
 | 파일 | 위치 | 내용 |
 |---|---|---|
-| `js/notice.js` | `annN` · `NEWB` · `annRead` · `hdDraw`의 📢 · `annBox`의 N · `nxNt` | 안 읽은 수 · N 표시 · 읽음 보내기 |
+| `client/src/features/notice.jsx` | `annN` · `NEWB` · `annRead` · `hdDraw`의 📢 · `annBox`의 N · `nxNt` | 안 읽은 수 · N 표시 · 읽음 보내기 |
 | `api/notices.js` (알림함은 `api/notis.js`) | `GET /api/notices` · `POST /api/notices/:id/read` · 공지 쓰기 | 공지마다 `r`(읽었는지) · 읽음 저장 |
 | `db/schema/05_admin.sql` | 맨 아래 `notice_reads` 표 | 누가 어떤 공지를 읽었는지 (공지가 지워지면 같이 지워짐) |
 

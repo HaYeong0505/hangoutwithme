@@ -1,4 +1,4 @@
-# js/page-home.js — 홈(메인)
+# client/src/pages/Home.jsx — 홈(메인)
 
 **담당:** 팀원4
 
@@ -10,6 +10,9 @@
 - 내 일정 `myEv` (page-mypage.js), 달력 `grid` · `evList` (page-team.js)
 
 > index.html에서 **page-board.js보다 뒤에** 불러와야 함. page-board.js에도 예전 `pHome`이 있는데, 나중에 불러온 이 파일의 `pHome`이 덮어씀.
+
+
+> ⚠️ **2026-12-06 화면을 React로 바꿈 (react 가지).** 이 문서에 나오는 화면 파일은 `client/src/`로 옮겨졌어요 (`js/…` → `client/src/…`, 대응표는 [react.md](react.md)). 함수 · 버튼 이름(`data-a`)과 서버 API는 그대로이고, 화면 함수가 HTML 글자 대신 JSX를 돌려줘요.
 
 ---
 

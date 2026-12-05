@@ -1,4 +1,4 @@
-# js/fav.js — ⭐ 관심 모집글 (찜)
+# client/src/features/fav.jsx — ⭐ 관심 모집글 (찜)
 
 **담당:** 마이페이지 (새 파일). 별 버튼은 게시판 카드 · 모집글 상세에, 모아 보기는 게시판 단계 탭 줄 오른쪽에 있음
 
@@ -8,10 +8,13 @@
 
 | 파일 | 위치 | 내용 |
 |---|---|---|
-| `js/fav.js` | 파일 전체 | 별 버튼 `favBtn()` · 모아 보기 버튼 `favTab()` · 거르기 `favOk()` · 찜 켜기/끄기 `fvAct()` · 불러오기 `loadFav()` |
+| `client/src/features/fav.jsx` | 파일 전체 | 별 버튼 `favBtn()` · 모아 보기 버튼 `favTab()` · 거르기 `favOk()` · 찜 켜기/끄기 `fvAct()` · 불러오기 `loadFav()` |
 | `api/favs.js` | 파일 전체 | `GET /api/my/favs` · `POST /api/posts/:id/fav` |
 | `db/schema/03_board.sql` | 맨 아래 `bookmarks` 표 | 누가 어떤 모집글을 찜했는지 |
-| `js/page-board.js` | `teamCard()` 공모전 이름 옆 · `pPost()` 제목 옆 · `pBoard()` 탭 줄 · 거르는 줄 · 빈 목록 글자 | `favBtn` · `favTab` · `favOk` · `FV_ONLY` (게시판 담당 파일, `[찜]` 주석) |
+| `client/src/pages/Board.jsx` | `teamCard()` 공모전 이름 옆 · `pPost()` 제목 옆 · `pBoard()` 탭 줄 · 거르는 줄 · 빈 목록 글자 | `favBtn` · `favTab` · `favOk` · `FV_ONLY` (게시판 담당 파일, `[찜]` 주석) |
+
+
+> ⚠️ **2026-12-06 화면을 React로 바꿈 (react 가지).** 이 문서에 나오는 화면 파일은 `client/src/`로 옮겨졌어요 (`js/…` → `client/src/…`, 대응표는 [react.md](react.md)). 함수 · 버튼 이름(`data-a`)과 서버 API는 그대로이고, 화면 함수가 HTML 글자 대신 JSX를 돌려줘요.
 
 ---
 

@@ -1,5 +1,5 @@
 // ===== 행아웃윗미 서버 (Node.js + Express) =====
-// npm start로 켜면 http://localhost:3000 에서 화면 파일(index.html, js, css)을 보내 주고,
+// npm start로 켜면 (먼저 npm run build로 React 화면을 client/dist에 묶은 뒤) http://localhost:3000 에서 화면 파일을 보내 주고,
 // 화면이 부르는 /api/... 주소에 답함. 데이터는 전부 XAMPP의 MariaDB(MySQL)에 저장됨 (서버를 켜기 전에 MySQL Start).
 //
 // 폴더 구성 (설명: docs/server.md)
@@ -9,6 +9,7 @@
 //   api/       기능별 API (/api/... 주소). 파일 하나 = 기능 하나
 //   db/        DB 접속 · 표 정의(schema) · 공모전 목록(seed)
 //   nginx/     (선택) Node 앞에 두는 Nginx 설정 (docs/nginx.md)
+//   client/    화면 (React + Vite). client/src = 코드, client/dist = npm run build 결과 (docs/react.md)
 //
 // 읽는 법 (api/*.js): router.get("/api/주소", ...) = 데이터 달라는 요청 (불러오기)
 //          router.post / router.put = 새로 만들기 / 고치기,  router.delete = 지우기
@@ -36,7 +37,7 @@ async function main() {
   const app = express();
   app.use(express.json());                          // 화면이 보낸 JSON을 req.body로 읽게 해 줌
   app.use(await createSessionMiddleware());         // 로그인 상태를 쿠키로 기억 (middleware/session.js)
-  app.use(require("./middleware/public"));          // 화면 파일(index.html · css · js · logo)만 공개 (middleware/public.js)
+  app.use(require("./middleware/public"));          // 화면 파일(React 빌드 결과 client/dist · logo)만 공개 (middleware/public.js)
 
   // ===== API 연결 =====
   // 기능별 파일(api/ 폴더, 파일 하나 = 기능 하나)의 주소들을 이 서버에 붙임
@@ -79,8 +80,10 @@ async function main() {
   app.use(require("./middleware/error").errorHandler); // 처리 못 한 오류는 마지막에 여기서 JSON으로 알려 줌 (middleware/error.js)
 
   // 포트: 환경변수 PORT가 있으면 그 값, 없으면 3000
-  const PORT = +process.env.PORT || 3000;
-  app.listen(PORT, () => console.log(`서버가 켜졌어요: http://localhost:${PORT}/`));
+  // 주소: 127.0.0.1 = 이 PC 안에서 온 접속만 받음. 같은 와이파이의 다른 사람이 http://내PC주소:3000 으로
+  //   (암호화 없이) 직접 들어오지 못하게 막음. 밖에서는 Nginx · Cloudflare 터널(HTTPS)로만 들어옴
+  const PORT = +process.env.PORT || 3000, HOST = process.env.HOST || "127.0.0.1";
+  app.listen(PORT, HOST, () => console.log(`서버가 켜졌어요: http://localhost:${PORT}/ (이 PC에서만 접속 가능)`));
 }
 
 main().catch(e => {

@@ -1,5 +1,5 @@
 // ===== API: [팀장 프로필] 모집글 상세에서 보는 팀장 정보 =====
-// 화면은 js/leader.js. 설명: docs/leader.md
+// 화면은 client/src/features/leader.jsx. 설명: docs/leader.md
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
@@ -12,7 +12,7 @@ const { requireUser } = require("../middleware/auth");
 const { db } = require("../db");
 const router = express.Router();
 
-// [팀장 프로필] (js/leader.js) — 모집글 상세에서 팀장 이름을 누르면 보이는 창. 로그인한 회원만
+// [팀장 프로필] (client/src/features/leader.jsx) — 모집글 상세에서 팀장 이름을 누르면 보이는 창. 로그인한 회원만
 //   게시판에서 볼 수 있는 모집글의 팀장만 (탈퇴한 팀장 글 · 남의 블라인드 글은 404)
 const leaderPost = async (req, res) => {
   const p = (await db.prepare(`SELECT * FROM posts p WHERE p.id=? AND ${VISIBLE}`).get(+req.params.id));

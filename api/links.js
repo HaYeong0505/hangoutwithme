@@ -1,5 +1,5 @@
 // ===== API: [초대] 회원 고유 링크 화면 (#u/코드) =====
-// 화면은 js/invite.js. 설명: docs/invite.md
+// 화면은 client/src/features/invite.jsx. 설명: docs/invite.md
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
