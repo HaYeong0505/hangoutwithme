@@ -22,7 +22,8 @@ export const api = (url, method = "GET", body) => fetch(url, { method, headers: 
 export const upRaw = (url, f, failMsg) => fetch(url, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: f })
   .catch(() => { throw new Error("서버에 연결할 수 없어요."); })
   .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || failMsg); return j; });
-export const upFile = (pid, f) => upRaw(`/api/teams/${pid}/upload?name=${encodeURIComponent(f.name)}`, f, "파일을 올리지 못했어요.");
+// upFile(팀, 파일, 용도) = 팀채팅 파일 올리기. 용도: "library" 자료 라이브러리 · "notice" 공지 첨부 (서버가 폴더를 나눠 저장)
+export const upFile = (pid, f, use) => upRaw(`/api/teams/${pid}/upload?for=${use}&name=${encodeURIComponent(f.name)}`, f, "파일을 올리지 못했어요.");
 
 // clearUserCache() = 로그인·로그아웃할 때 앞 사람의 데이터를 지움
 export function clearUserCache() { for (const k in R) delete R[k]; S.ivt = {}; S.upg = {}; S.inv = []; S.dash = null; }

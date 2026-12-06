@@ -10,7 +10,6 @@ CREATE TABLE IF NOT EXISTS contests (
   info       TEXT NOT NULL DEFAULT '',               -- 소개
   who        VARCHAR(100) NOT NULL DEFAULT '',       -- 참가 대상
   prize      VARCHAR(200) NOT NULL DEFAULT '',       -- 시상
-  sub        VARCHAR(200) NOT NULL DEFAULT '',       -- 제출물 (화면에는 안 보임)
   url        VARCHAR(300) NOT NULL DEFAULT '',       -- 요강 링크
   roles      TEXT NOT NULL DEFAULT '[]',             -- 참여 가능 직군 JSON 배열 (통째로만 읽음)
   created_at VARCHAR(30) NOT NULL,
@@ -25,9 +24,6 @@ CREATE TABLE IF NOT EXISTS contest_reqs (
   note       VARCHAR(100) NOT NULL DEFAULT '',
   status     VARCHAR(10)  NOT NULL DEFAULT 'open' CHECK (status IN ('open','done','rejected')),
   admin_note VARCHAR(100),                           -- 반려 사유 (요청한 회원에게 보임)
-  contest_id INT,
   created_at VARCHAR(30) NOT NULL,
-  handled_at VARCHAR(30),
-  FOREIGN KEY (uid) REFERENCES users(id),
-  FOREIGN KEY (contest_id) REFERENCES contests(id) ON DELETE SET NULL
+  FOREIGN KEY (uid) REFERENCES users(id)
 );

@@ -7,7 +7,7 @@ import { FavBtn, FavTab, favOk } from "../features/fav";
 import { LdName } from "../features/leader";
 
 // APST = 내 지원 상태 → 버튼 글자 (w 대기 중 · c 결과 확인 요망 · a 참여 중)
-export const APST = { w: "지원 완료 (대기 중)", c: "결과 확인 요망", a: "참여 중" };
+const APST = { w: "지원 완료 (대기 중)", c: "결과 확인 요망", a: "참여 중" };
 // 관리자/팀장이 마감했거나 정원이 찼거나 모든 직무를 다 구했으면 마감
 export const isClosed = t => t.status === "closed" || t.mem.length >= t.max || allFilled(t);
 // <PStatBtn/> = 팀장용 '모집 마감하기 / 모집 다시 열기' (완료된 프로젝트엔 없음)

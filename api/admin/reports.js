@@ -34,8 +34,8 @@ router.post("/api/admin/reports/:id/chat", requireAdmin, async (req, res) => {
   if (action === "suspend" && !SUSPEND_DAYS.includes(+days)) return res.status(400).json({ error: "정지 기간을 골라 주세요." });
   if (action !== "restore" && !(await findPost(s.pid))) return res.status(400).json({ error: "신고가 일어난 팀이 삭제돼서 팀채팅 정지를 걸 수 없어요. '문제 없음(반려)'으로 닫거나, 필요하면 계정을 정지해 주세요." }); // [DB 구조] 없는 팀에는 정지 기록을 못 만듦
   const memo = String(note || "").trim() || (action === "ban" ? "이 팀채팅에서 채팅 권한 영구 박탈" : action === "suspend" ? `이 팀채팅에서 ${+days}일 채팅 정지` : "문제 없음");
-  if (action === "ban") (await db.prepare("REPLACE INTO team_chat_block (pid,uid,status,reason,until,created_at) VALUES (?,?,'banned',?,NULL,?)").run(s.pid, u.id, memo, now()));
-  else if (action === "suspend") (await db.prepare("REPLACE INTO team_chat_block (pid,uid,status,reason,until,created_at) VALUES (?,?,'suspended',?,?,?)").run(s.pid, u.id, memo, daysLater(+days), now()));
+  if (action === "ban") (await db.prepare("REPLACE INTO team_chat_block (pid,uid,status,until,created_at) VALUES (?,?,'banned',NULL,?)").run(s.pid, u.id, now()));
+  else if (action === "suspend") (await db.prepare("REPLACE INTO team_chat_block (pid,uid,status,until,created_at) VALUES (?,?,'suspended',?,?)").run(s.pid, u.id, daysLater(+days), now()));
   else (await db.prepare("DELETE FROM team_chat_block WHERE pid=? AND uid=?").run(s.pid, u.id));
   const open = (await db.prepare("SELECT id, snap FROM reports WHERE ttype='msg' AND status='open'").all())
     .filter(x => { const y = JSON.parse(x.snap || "{}"); return x.id === r.id || (y.uid === u.id && y.pid === s.pid); });

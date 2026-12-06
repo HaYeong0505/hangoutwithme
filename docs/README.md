@@ -73,7 +73,7 @@ client/index.html  #root 한 칸                   Express 웹 서버
 
 ## DB 설계
 
-[db-design.md](db-design.md) — 표 구조 · 규칙 · MariaDB 설정 · 예전 data.db 옮기기. 표 정의(SQL)는 `db/schema/` 폴더
+[db-design.md](db-design.md) — 표 구조 · 규칙 · MariaDB 설정 · 안 쓰는 칸 정리. 표 정의(SQL)는 `db/schema/` 폴더
 
 ---
 

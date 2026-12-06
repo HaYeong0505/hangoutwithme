@@ -1,10 +1,11 @@
 // ===== API: 프로필 사진 =====
-// 올리기 · 지우기 · 보기 (본인, 또는 '프로필 함께 보내기'로 지원받은 팀장만). 파일은 uploads/ 폴더
+// 올리기 · 지우기 · 보기 (본인, 또는 '프로필 함께 보내기'로 지원받은 팀장만). 파일은 uploads/profile 폴더
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { UPLOAD_DIR } = require("../lib/config");
+const { UPLOAD_DIRS } = require("../lib/config");
+const DIR = UPLOAD_DIRS.profile; // 프로필 사진은 uploads/profile
 const { now } = require("../lib/util");
 const { requireUser } = require("../middleware/auth");
 const { rawFile, uploadError } = require("../middleware/upload");
@@ -22,11 +23,11 @@ router.post("/api/me/photo", requireUser, rawFile(PHOTO_MB), async (req, res) =>
   const ext = photoExt(b);
   if (!ext) return res.status(400).json({ error: "jpg, png 사진만 올릴 수 있어요." });
   const name = crypto.randomBytes(16).toString("hex") + ext;
-  fs.writeFileSync(path.join(UPLOAD_DIR, name), b);
+  fs.writeFileSync(path.join(DIR, name), b);
   const old = (await db.prepare("SELECT photo FROM profiles WHERE uid=?").get(req.user.id));
   (await db.prepare(`INSERT INTO profiles (uid,photo,updated_at) VALUES (?,?,?)
     ON DUPLICATE KEY UPDATE photo=VALUES(photo), updated_at=VALUES(updated_at)`).run(req.user.id, name, now()));
-  if (old && old.photo) fs.rm(path.join(UPLOAD_DIR, old.photo), { force: true }, () => {});
+  if (old && old.photo) fs.rm(path.join(DIR, old.photo), { force: true }, () => {});
   res.json({ ok: true });
 });
 router.use("/api/me/photo", uploadError("사진", PHOTO_MB)); // 너무 크면 "사진은 5MB까지 올릴 수 있어요."
@@ -35,7 +36,7 @@ router.delete("/api/me/photo", requireUser, async (req, res) => {
   const p = (await db.prepare("SELECT photo FROM profiles WHERE uid=?").get(req.user.id));
   if (!p || !p.photo) return res.status(404).json({ error: "지울 사진이 없어요." });
   (await db.prepare("UPDATE profiles SET photo=NULL, updated_at=? WHERE uid=?").run(now(), req.user.id));
-  fs.rm(path.join(UPLOAD_DIR, p.photo), { force: true }, () => {});
+  fs.rm(path.join(DIR, p.photo), { force: true }, () => {});
   res.json({ ok: true });
 });
 // 사진 보기: 본인, 또는 '프로필 함께 보내기'로 지원받은 팀장만
@@ -46,7 +47,7 @@ router.get("/api/photos/:uid", requireUser, async (req, res) => {
   const p = ok && (await db.prepare("SELECT photo FROM profiles WHERE uid=?").get(uid));
   if (!p || !p.photo) return res.status(404).json({ error: "사진이 없어요." });
   res.set({ "Content-Type": p.photo.endsWith(".png") ? "image/png" : "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache" });
-  fs.createReadStream(path.join(UPLOAD_DIR, p.photo)).on("error", () => res.status(404).end()).pipe(res);
+  fs.createReadStream(path.join(DIR, p.photo)).on("error", () => res.status(404).end()).pipe(res);
 });
 
 module.exports = router;

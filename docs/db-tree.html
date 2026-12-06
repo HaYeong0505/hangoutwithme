@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>행아웃윗미 DB 트리</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE: 엔지니어링 데이터시트 — 처음 보는 사람이 DB 전체를 한 번에 따라 내려갈 수 있게
+   IDEA: 파일 탐색기처럼 펼치고 접는 표(테이블) 트리. 위 표를 지우면 아래 표도 지워지는 순서대로 내려감
+   PICTURE: 표 카드(이름 · 뜻 · 컬럼 칩)가 굵은 연결선으로 이어진 트리 자체
+   COLOUR and TYPE: 코발트 #1240e0 띠와 카드 머리 · 흰 바탕 · 옅은 #eef2ff 묶음 / 밤 #0a0d18. Space Grotesk + Noto Sans KR + JetBrains Mono
+   LAYOUT: 1240px 안. 위 띠(숫자 · 검색 · 범례) → 트리 → 읽는 법. 좁은 화면은 들여쓰기만 줄임 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#111318,#e6e9f5);--mute:light-dark(#5b6170,#9aa1b8);--line:light-dark(#9aa3b8,#3a4466);--rule:light-dark(#d9deea,#262c42);--zone:light-dark(#eef2ff,#121831);--card:light-dark(#ffffff,#10152a);--cob:light-dark(#1240e0,#5b7cff);--hit:light-dark(#fff1b8,#4a3d00);--gen:light-dark(#8a5a00,#e0b050);--usr:light-dark(#0b7a55,#3fd4a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.in{max-width:1240px;margin:0 auto}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.strip{background:var(--cob);color:#fff;padding:clamp(28px,4vw,48px) max(5vw,16px)}
+.strip h1{font:600 clamp(30px,4.4vw,48px)/1.08 "Space Grotesk","Noto Sans KR",sans-serif;margin:0 0 10px;text-wrap:balance}
+.strip p{margin:0;max-width:72ch;opacity:.92}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1px;background:rgba(255,255,255,.35);margin-top:24px;border:1px solid rgba(255,255,255,.35)}
+.nums div{background:var(--cob);padding:10px 16px}.nums b{display:block;font:600 28px/1.1 "Space Grotesk",sans-serif}.nums span{font-size:14px;opacity:.9}
+@media(min-width:900px){.tools{position:sticky;top:0;z-index:5}}
+.tools{background:var(--bg);border-bottom:1px solid var(--rule);padding:12px max(5vw,16px)}
+.tools .in{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.tools input{flex:1 1 260px;font:16px "Noto Sans KR",sans-serif;min-height:44px;padding:0 14px;border:1.5px solid var(--rule);border-radius:4px;background:var(--card);color:var(--ink)}
+.tools input:focus{outline:3px solid var(--cob);outline-offset:1px;border-color:var(--cob)}
+button{font:500 14px "Noto Sans KR",sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--cob);background:var(--bg);color:var(--cob);border-radius:4px;cursor:pointer}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--cob);outline-offset:2px}
+#cnt{font-size:14px;color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--mute);margin-top:4px}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+/* 트리 연결선 */
+.tree,.tree ul{list-style:none;margin:0;padding:0}
+.tree ul{padding-left:clamp(14px,3vw,34px)}
+.tree li{position:relative;padding:12px 0 0 clamp(16px,2.4vw,26px)}
+.tree ul>li::before{content:"";position:absolute;left:0;top:0;bottom:0;border-left:2px solid var(--line)}
+.tree ul>li:last-child::before{bottom:auto;height:34px}
+.tree ul>li::after{content:"";position:absolute;left:0;top:34px;width:clamp(14px,2.2vw,24px);border-top:2px solid var(--line)}
+.tree>li{padding-left:0}
+details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-marker{display:none}
+/* 표 카드 */
+.card{display:block;background:var(--card);border:1.5px solid var(--rule);border-radius:6px;overflow:hidden;max-width:760px;box-shadow:0 1px 0 var(--rule)}
+.hd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:8px 12px;background:var(--cob);color:#fff}
+.hd .tn{font:600 15px "JetBrains Mono",ui-monospace,monospace}.hd .ko{font-weight:700}.hd .n{margin-left:auto;font:600 12px "Space Grotesk",sans-serif;opacity:.9}
+.hd .tg{font-size:12px;opacity:.85}
+.bd{padding:8px 12px 10px}
+.ds{margin:0 0 6px;font-size:14px;color:var(--mute)}
+.cols{display:flex;flex-wrap:wrap;gap:4px}
+.c{font:12.5px "JetBrains Mono",ui-monospace,monospace;padding:1px 7px;border-radius:3px;background:var(--zone);border:1px solid transparent;white-space:nowrap}
+.c.pk{background:var(--cob);color:#fff;font-weight:600}
+.c.fk{border-color:var(--cob);color:var(--cob);background:transparent}
+.c.pk.fk{background:var(--cob);color:#fff;box-shadow:inset 0 -2px 0 rgba(255,255,255,.55)}
+.c.uk{text-decoration:underline;text-underline-offset:3px}
+.c.gn{color:var(--gen);font-style:italic}
+.refs{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:7px;font-size:13px}
+.refs .u{color:var(--usr);font-weight:500}.refs .nl{color:var(--mute)}
+details[open]>summary .tg::before{content:"▾ "}details:not([open])>summary .tg::before{content:"▸ "}
+/* 묶음 라벨 */
+.grp{display:inline-block;font:700 14px "Noto Sans KR",sans-serif;color:var(--cob);background:var(--zone);border:1.5px dashed var(--cob);border-radius:20px;padding:4px 14px}
+.sys .hd{background:#5b6170}
+/* 검색 */
+.searching .card{opacity:.32}.searching .card.hit{opacity:1;border-color:var(--cob)}
+.c.hit{background:var(--hit);color:var(--ink);outline:2px solid var(--gen)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.notes div{border-top:3px solid var(--cob);background:var(--zone);padding:12px 16px}.notes b{display:block;margin-bottom:4px}
+code{font:13px "JetBrains Mono",monospace}
+@media(prefers-reduced-motion:no-preference){.card{transition:opacity .15s}}
+</style></head>
+<body>
+<header class="strip"><div class="in">
+<h1>행아웃윗미 DB 트리</h1>
+<p>MariaDB <code style="color:#fff">hangoutwithme</code>의 표를 위에서 아래로 따라가게 그렸습니다. <b>안쪽으로 들어간 표는 바깥 표에 속하고, 바깥 표를 지우면 함께 지워집니다.</b> 회원은 지우지 않으므로 회원을 가리키는 연결은 카드 안에 초록 글자로 적었습니다.</p>
+<div class="nums"><div><b id="nt">–</b><span>표</span></div><div><b id="nc">–</b><span>컬럼</span></div><div><b>5</b><span>묶음</span></div><div><b>4</b><span>최대 깊이</span></div></div>
+</div></header>
+
+<div class="tools"><div class="in">
+<input id="q" type="search" placeholder="표나 컬럼 이름으로 찾기 (예: uid, 초대, status)" aria-label="표나 컬럼 찾기" autocomplete="off">
+<button type="button" id="open">모두 펼치기</button><button type="button" id="close">모두 접기</button>
+<span id="cnt" aria-live="polite"></span>
+<div class="legend" style="flex-basis:100%">
+<span><i class="c pk">id</i>기본 키</span><span><i class="c fk">pid</i>외래 키</span><span><i class="c pk fk">uid</i>기본 키이자 외래 키</span><span><i class="c uk">t</i>중복 금지</span><span><i class="c gn">active</i>계산 컬럼</span><span style="color:var(--usr)">👤 회원을 가리킴</span><span>🔗 지워지면 NULL로</span>
+</div>
+</div></div>
+
+<section class="band"><div class="in">
+<ul class="tree" id="tree"></ul>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="in">
+<div class="notes">
+<div><b>한 문장 요약</b>회원이 공모전을 골라 모집글(= 팀)을 열면, 그 팀 아래에 모집 · 매칭 기록과 팀채팅 기록이 쌓입니다.</div>
+<div><b>지우는 방향</b>공모전을 지우면 → 그 공모전의 모집글 → 팀원 · 지원 · 팀채팅이 모두 지워집니다 (<code>ON DELETE CASCADE</code>). 완료된 프로젝트는 서버가 삭제를 막습니다.</div>
+<div><b>회원은 남김</b>회원은 탈퇴 · 파기해도 행이 남고 이름만 '탈퇴한 회원'이 됩니다. 그래서 회원을 가리키는 연결(👤)은 지워지는 이유가 되지 않습니다.</div>
+<div><b>더 자세히</b>컬럼 타입 · NULL · 인덱스는 물리 데이터 모델 페이지, 관계 이름과 개수는 논리 데이터 모델 페이지에 있습니다.</div>
+</div>
+</div></section>
+
+<script>
+{
+/* 표 정의: t 이름 · k 한글 · d 설명 · c 컬럼 (* 기본 키 · ^ 외래 키 · ! 중복 금지 · g 계산) · u 회원 연결 · n 지워지면 NULL 연결 · s 시스템
+   kids = 이 표를 지우면 함께 지워지는 표. g = 표가 아닌 묶음 */
+const TREE=[
+{t:"users",k:"회원",d:"가입한 사람. 탈퇴 · 파기해도 행은 남음 (지우지 않음)",c:"id* name email hash role status reason until last_login created_at withdrawn_at chat_status chat_reason link_code! email_key!g",kids:[
+  {t:"profiles",k:"프로필",d:"소속 · 수상 · 경력 · 포폴 · 사진(uploads/profile). 회원당 1개",c:"uid*^ aff aw car pf photo updated_at"},
+  {t:"notis",k:"알림",d:"🔔 합격 · 초대 · 신고 처리 등",c:"id* uid^ text link seen created_at"}]},
+{t:"contests",k:"공모전",d:"관리자가 등록한 주요공모전",c:"id* t! h p d info who prize url roles created_at updated_at",kids:[
+  {t:"posts",k:"모집글 = 팀",d:"팀원 모집 공고이자 팀 그 자체. 아래 모든 기록이 여기에 속함",c:"id* owner^ contest_id^ name lv cond descr max status blinded blind_reason done_at created_at",u:"owner(팀장)",kids:[
+    {g:"모집 · 매칭",kids:[
+      {t:"post_roles",k:"모집 직무",d:"직무마다 몇 명 · 다 구했는지",c:"pid*^ role* headcount filled sort"},
+      {t:"team_members",k:"팀원",d:"팀에 속한 회원 (팀장 포함)",c:"id* pid^ uid^ can_edit",u:"uid",kids:[
+        {t:"member_roles",k:"팀원 직무",d:"한 팀원이 맡은 직무들",c:"mid*^ role*"}]},
+      {t:"apps",k:"지원",d:"지원서와 처리 상태 (대기 → 합격 → 참여)",c:"id* pid^ uid^ role intro share_prof st via created_at updated_at active!g",u:"uid(지원자)"},
+      {t:"invites",k:"초대",d:"팀장이 고유 링크로 보낸 초대",c:"id* pid^ from_uid^ to_uid^ role msg status created_at updated_at waiting!g",u:"from_uid · to_uid"},
+      {t:"reviews",k:"후기",d:"완료된 프로젝트의 팀원끼리 · 별점 1~5",c:"id* pid^ from_uid^ to_uid^ stars body created_at",u:"from_uid · to_uid"},
+      {t:"bookmarks",k:"찜",d:"⭐ 관심 모집글",c:"uid*^ pid*^ created_at",u:"uid"}]},
+    {g:"팀채팅",kids:[
+      {t:"files",k:"첨부파일",d:"업로드 파일 정보. 실제 파일은 folder에 따라 uploads/library(자료) · uploads/notice(공지 첨부)",c:"id* pid^ folder name mime created_at"},
+      {t:"team_nt",k:"팀 공지",d:"팀장 · 수정 권한 팀원만 작성",c:"id* pid^ uid^ title body url fid^ created_at",u:"uid",n:"fid → files"},
+      {t:"team_msgs",k:"채팅 메시지",d:"3초마다 새로 불러옴",c:"id* pid^ uid^ text created_at",u:"uid",kids:[
+        {t:"team_msg_ck",k:"메시지 확인",d:"'✓ 확인'을 누른 사람",c:"mid*^ uid*^",u:"uid"}]},
+      {t:"team_lib",k:"자료",d:"이미지 · PDF · 링크",c:"id* pid^ uid^ kind name url fid^ created_at",u:"uid",n:"fid → files"},
+      {t:"team_vt",k:"투표",d:"선택지는 JSON 배열",c:"id* pid^ uid^ q opts created_at",u:"uid",kids:[
+        {t:"team_vt_pick",k:"투표 선택",d:"한 사람 1표",c:"vid*^ uid*^ opt",u:"uid"}]},
+      {t:"team_ev",k:"일정",d:"캘린더 일정 · 해야 할 일",c:"id* pid^ uid^ d title todo done created_at",u:"uid"},
+      {t:"team_av",k:"가능 시간",d:"시간 조율 · 날짜별 1시간 칸",c:"pid*^ uid*^ d* h*",u:"uid"},
+      {t:"team_chat_block",k:"팀 채팅 제한",d:"신고 확인 후 이 팀에서만 채팅 정지",c:"pid*^ uid*^ status until created_at",u:"uid"},
+      {t:"team_read",k:"채팅 읽음 위치",d:"안 읽은 메시지 수 표시용",c:"uid*^ pid*^ last_mid",u:"uid"}]}]}]},
+{t:"contest_reqs",k:"공모전 등록 요청",d:"회원이 찾는 공모전을 등록해 달라고 보낸 요청",c:"id* uid^ title url note status admin_note created_at",u:"uid"},
+{t:"notices",k:"사이트 공지",d:"📢 모든 방문자에게 보이는 공지",c:"id* title body pin uid^ created_at updated_at",u:"uid(관리자)",kids:[
+  {t:"notice_reads",k:"공지 읽음",d:"누가 어떤 공지를 읽었는지",c:"uid*^ nid*^",u:"uid"}]},
+{t:"reports",k:"신고",d:"모집글 · 회원 · 채팅 신고. 대상(tid)은 종류마다 달라 외래 키 없음 → 대상이 지워져도 기록은 남음",c:"id* ttype tid reporter^ reason detail snap status note created_at handled_at",u:"reporter(신고자)"},
+{g:"시스템 (다른 표와 관계 없음)",kids:[
+  {t:"sessions",k:"로그인 세션",d:"로그인 상태 (express-session)",c:"sid* sess expires",s:1},
+  {t:"app_settings",k:"서버 설정",d:"세션 비밀 키 · 공모전 시드 기록",c:"key* value",s:1}]}];
+
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+let nt=0,nc=0;
+const count=n=>(n.kids||[]).reduce((a,k)=>a+(k.g?count(k):1+count(k)),0);
+const chip=x=>{const name=x.replace(/[*^!g]+$/,""),f=x.slice(name.length);return `<i class="c${f.includes("*")?" pk":""}${f.includes("^")?" fk":""}${f.includes("!")?" uk":""}${f.includes("g")?" gn":""}" data-c="${esc(name.toLowerCase())}">${esc(name)}</i>`};
+function node(n){
+  const kids=n.kids&&n.kids.length?`<ul>${n.kids.map(node).join("")}</ul>`:"";
+  if(n.g)return `<li><details open><summary><span class="grp">${esc(n.g)} · ${count(n)}개</span></summary>${kids}</details></li>`;
+  nt++;const cs=n.c.split(" ");nc+=cs.length;const under=count(n);
+  const card=`<span class="card${n.s?" sys":""}" data-s="${esc((n.t+" "+n.k+" "+n.d).toLowerCase())}"><span class="hd"><span class="tn">${esc(n.t)}</span><span class="ko">${esc(n.k)}</span>${under?`<span class="n"><span class="tg">아래 ${under}개 표</span></span>`:""}</span>
+  <span class="bd" style="display:block"><span class="ds" style="display:block">${esc(n.d)}</span><span class="cols">${cs.map(chip).join("")}</span>${n.u||n.n?`<span class="refs">${n.u?`<span class="u">👤 ${esc(n.u)} → users</span>`:""}${n.n?`<span class="nl">🔗 ${esc(n.n)} (지워지면 NULL)</span>`:""}</span>`:""}</span></span>`;
+  return kids?`<li><details open><summary>${card}</summary>${kids}</details></li>`:`<li>${card}</li>`;
+}
+const tree=document.getElementById("tree");
+tree.innerHTML=TREE.map(node).join("");
+document.getElementById("nt").textContent=nt;document.getElementById("nc").textContent=nc;
+const all=()=>tree.querySelectorAll("details");
+document.getElementById("open").addEventListener("click",()=>all().forEach(d=>d.open=true));
+document.getElementById("close").addEventListener("click",()=>all().forEach(d=>d.open=false));
+// 찾기: 표 이름 · 한글 · 설명 · 컬럼에서 찾아 강조하고, 찾은 표의 위쪽 묶음은 펼침
+const q=document.getElementById("q"),cnt=document.getElementById("cnt");
+q.addEventListener("input",()=>{
+  const v=q.value.trim().toLowerCase();tree.classList.toggle("searching",!!v);
+  let tHit=0,cHit=0;
+  tree.querySelectorAll(".card").forEach(c=>{
+    let hit=false;c.querySelectorAll(".c").forEach(ch=>{const m=!!v&&ch.dataset.c.includes(v);ch.classList.toggle("hit",m);if(m){hit=true;cHit++}});
+    if(v&&c.dataset.s.includes(v))hit=true;c.classList.toggle("hit",hit);
+    if(hit){tHit++;let p=c.parentElement;while(p&&p!==tree){if(p.tagName==="DETAILS")p.open=true;p=p.parentElement}}
+  });
+  cnt.textContent=v?`표 ${tHit}개 · 컬럼 ${cHit}개 일치`:"";
+});
+}
+</script>
+</body>
+</html>

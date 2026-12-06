@@ -75,7 +75,7 @@ export function MyPage() {
 }
 
 // <Rate/> = 후기 창의 별점 5개 (누르면 S.rate가 바뀌고 별이 다시 그려짐)
-export function Rate() { useStore(); return <div className="rate">{[1, 2, 3, 4, 5].map(k => <button key={k} type="button" data-a="rate" data-v={k} className={k <= S.rate ? "on" : ""} aria-label={k + "점"} onClick={on}>★</button>)}</div>; }
+function Rate() { useStore(); return <div className="rate">{[1, 2, 3, 4, 5].map(k => <button key={k} type="button" data-a="rate" data-v={k} className={k <= S.rate ? "on" : ""} aria-label={k + "점"} onClick={on}>★</button>)}</div>; }
 // rvM(완료 프로젝트 번호, 팀원 ID) = 후기 쓰기 창
 export function rvM(pid, u) {
   const p = S.done.find(x => x.id === pid), n = p.mem.find(m => m.u === u).n; S.rate = 5;

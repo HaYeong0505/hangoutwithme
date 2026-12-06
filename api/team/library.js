@@ -8,7 +8,7 @@ const router = express.Router();
 
 // 자료 라이브러리: 이미지·PDF 파일 또는 링크
 router.post("/api/teams/:pid/lib", requireMember, async (req, res) => {
-  const b = req.body || {}, f = (await teamFile(req.team.id, b.fid));
+  const b = req.body || {}, f = (await teamFile(req.team.id, b.fid, "library"));
   if (f) {
     const k = fileKind(f.mime);
     if (k !== "img" && k !== "pdf") return res.status(400).json({ error: "자료 라이브러리에는 jpg, png, pdf만 올릴 수 있어요." });

@@ -194,7 +194,7 @@ const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
 // check(적은 내용) = 값 정리 + 검사. 문제가 있으면 { error: 이유 }
 function check(c) {
   const v = { t: text(c.t, 100), h: text(c.h, 50), p: text(c.p, 10), d: text(c.d, 10), info: text(c.info, 500), who: text(c.who, 100),
-    prize: text(c.prize, 200), sub: text(c.sub, 200), url: text(c.url, 300),
+    prize: text(c.prize, 200), url: text(c.url, 300),
     roles: [...new Set((Array.isArray(c.roles) ? c.roles : []).map(r => text(r, 20)).filter(Boolean))].slice(0, 10) };
   if (!v.t) return { error: "이름(t)이 비어 있어요" };
   if (!isDate(v.d) || (v.p && !isDate(v.p))) return { error: '날짜는 "2026-12-31" 모양으로 적어 주세요' };
@@ -216,8 +216,8 @@ async function addContests(db) {
     if (error) { console.warn(`[공모전] "${(c && c.t) || "(이름 없음)"}" 은(는) 넣지 않았어요: ${error}`); continue; }
     if (done.has(v.t)) continue; // 전에 한 번 넣은 것 (그 뒤에 지웠어도 다시 안 넣음)
     if (!(await db.prepare("SELECT 1 FROM contests WHERE t=?").get(v.t))) {
-      await db.prepare("INSERT INTO contests (t,h,p,d,info,who,prize,sub,url,roles,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-        .run(v.t, v.h, v.p, v.d, v.info, v.who, v.prize, v.sub, v.url, JSON.stringify(v.roles), t, t);
+      await db.prepare("INSERT INTO contests (t,h,p,d,info,who,prize,url,roles,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+        .run(v.t, v.h, v.p, v.d, v.info, v.who, v.prize, v.url, JSON.stringify(v.roles), t, t);
       added++;
     }
     done.add(v.t);

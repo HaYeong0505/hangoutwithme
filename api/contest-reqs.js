@@ -20,7 +20,7 @@ router.post("/api/contest-reqs", requireUser, async (req, res) => {
   res.json({ ok: true });
 });
 // 회원: 내가 보낸 요청 최근 10개
-router.get("/api/my/contest-reqs", requireUser, async (req, res) => res.json((await db.prepare("SELECT id,title,url,status,admin_note,contest_id,created_at FROM contest_reqs WHERE uid=? ORDER BY id DESC LIMIT 10").all(req.user.id))));
+router.get("/api/my/contest-reqs", requireUser, async (req, res) => res.json((await db.prepare("SELECT id,title,url,status,admin_note,created_at FROM contest_reqs WHERE uid=? ORDER BY id DESC LIMIT 10").all(req.user.id))));
 // 관리자: 등록 요청 목록 (접수 먼저)
 router.get("/api/admin/contest-reqs", requireAdmin, async (req, res) => res.json((await db.prepare(`SELECT r.*, IFNULL(u.name, ?) uname FROM contest_reqs r
   LEFT JOIN users u ON u.id=r.uid ORDER BY CASE r.status WHEN 'open' THEN 0 ELSE 1 END, r.id DESC LIMIT 100`).all(GONE))));
@@ -28,7 +28,7 @@ router.get("/api/admin/contest-reqs", requireAdmin, async (req, res) => res.json
 router.post("/api/admin/contest-reqs/:id/reject", requireAdmin, async (req, res) => {
   const rq = (await db.prepare("SELECT * FROM contest_reqs WHERE id=? AND status='open'").get(+req.params.id)), note = str((req.body || {}).note, 100);
   if (!rq) return res.status(404).json({ error: "이미 처리된 요청이에요." });
-  (await db.prepare("UPDATE contest_reqs SET status='rejected', admin_note=?, handled_at=? WHERE id=?").run(note || null, now(), rq.id));
+  (await db.prepare("UPDATE contest_reqs SET status='rejected', admin_note=? WHERE id=?").run(note || null, rq.id));
   (await notify(rq.uid, `요청하신 "${rq.title}" 공모전 등록 요청이 반려됐어요.${note ? " (사유: " + note + ")" : ""}`, "")); // [공지·알림]
   res.json({ ok: true });
 });

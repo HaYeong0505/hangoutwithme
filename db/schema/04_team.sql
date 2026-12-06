@@ -4,14 +4,12 @@
 CREATE TABLE IF NOT EXISTS files (
   id         VARCHAR(64)  NOT NULL PRIMARY KEY,      -- uploads/ 안의 파일 이름 (무작위 32글자)
   pid        INT          NOT NULL,
-  uid        VARCHAR(40)  NOT NULL,
+  folder     VARCHAR(10)  NOT NULL CHECK (folder IN ('library','notice')),  -- 저장 폴더: uploads/library(자료 라이브러리) · uploads/notice(공지 첨부)
   name       VARCHAR(200) NOT NULL,                  -- 올린 사람이 붙인 원래 파일 이름
   mime       VARCHAR(50)  NOT NULL,
-  size       BIGINT       NOT NULL,
   created_at VARCHAR(30)  NOT NULL,
   INDEX files_pid (pid),
-  FOREIGN KEY (pid) REFERENCES posts(id) ON DELETE CASCADE,
-  FOREIGN KEY (uid) REFERENCES users(id)
+  FOREIGN KEY (pid) REFERENCES posts(id) ON DELETE CASCADE
 );
 
 -- 팀 공지
@@ -118,7 +116,6 @@ CREATE TABLE IF NOT EXISTS team_chat_block (
   pid        INT         NOT NULL,
   uid        VARCHAR(40) NOT NULL,
   status     VARCHAR(10) NOT NULL CHECK (status IN ('suspended','banned')),   -- suspended 기간 정지(until까지) · banned 영구
-  reason     TEXT,
   until      VARCHAR(30),
   created_at VARCHAR(30) NOT NULL,
   PRIMARY KEY (pid, uid),

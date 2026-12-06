@@ -5,7 +5,7 @@ import { S, TM, C, LV, RPR, myApp, ctOf, openM, closeM, toast, render, UI } from
 import { $, ymd, okImg, okPdf } from "./util";
 import { api, loadAll, loadRoom, room, send, tsend, upFile, upRaw, clearUserCache } from "./api";
 import { openRoles, rsAct, rsSlots } from "./features/roles";
-import { avatar, mpSaveProf, mpLoadProf, rvM, Rate } from "./pages/MyPage";
+import { avatar, mpSaveProf, mpLoadProf, rvM } from "./pages/MyPage";
 import { RMN } from "./pages/Team";
 import { admAct } from "./pages/Admin";
 import { nxAct } from "./features/notice";
@@ -140,7 +140,7 @@ export function act(a, b) {
       const t = $("#nti").value.trim(); if (!t) return toast("공지 제목을 입력해 주세요."); const f = $("#nim").files[0];
       if (f && !(okImg(f) || okPdf(f) || /\.mp4$/i.test(f.name))) return toast("공지 첨부는 pdf, jpg, png, mp4 파일만 올릴 수 있어요.");
       const body = { t, b: $("#ntb").value.trim(), u: $("#ntu").value.trim() }; b.disabled = true; if (f) toast("파일을 올리는 중이에요…");
-      return (f ? upFile(S.tid, f) : Promise.resolve(null)).then(x => { if (x) body.fid = x.fid; return tsend(b, "/nt", "POST", body, "공지를 등록했어요."); }).catch(e => { b.disabled = false; toast(e.message); });
+      return (f ? upFile(S.tid, f, "notice") : Promise.resolve(null)).then(x => { if (x) body.fid = x.fid; return tsend(b, "/nt", "POST", body, "공지를 등록했어요."); }).catch(e => { b.disabled = false; toast(e.message); });
     }
     // 채팅 보내기 (보내는 중에는 busy 표시로 두 번 안 보내지게)
     case "send": {
@@ -170,7 +170,7 @@ export function act(a, b) {
       const f = $("#lfile").files[0], u = $("#lurl").value.trim();
       if (f) {
         if (!(okImg(f) || okPdf(f))) return toast("이미지는 jpg, png, PDF는 pdf 파일만 올릴 수 있어요. 그 밖의 자료는 링크로 공유해 주세요.");
-        b.disabled = true; toast("파일을 올리는 중이에요…"); return upFile(S.tid, f).then(x => tsend(b, "/lib", "POST", { fid: x.fid }, "자료를 추가했어요.")).catch(e => { b.disabled = false; toast(e.message); });
+        b.disabled = true; toast("파일을 올리는 중이에요…"); return upFile(S.tid, f, "library").then(x => tsend(b, "/lib", "POST", { fid: x.fid }, "자료를 추가했어요.")).catch(e => { b.disabled = false; toast(e.message); });
       }
       if (!/^https?:\/\//.test(u)) return toast("파일을 고르거나 https:// 링크를 입력해 주세요."); return tsend(b, "/lib", "POST", { u }, "링크를 추가했어요.");
     }

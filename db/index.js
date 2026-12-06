@@ -5,7 +5,6 @@
 //            → seed.js(공모전 전용 파일)에 적은 공모전 중 아직 안 넣은 것을 넣음
 // 3) db.prepare(SQL).get(...) / .all(...) / .run(...) 로 씀 (SQLite 때와 같은 모양, 대신 앞에 await)
 //    db.transaction(async () => { ... })() = 안의 저장을 "전부 성공 아니면 전부 취소"로 묶음
-// 예전 SQLite 파일(data.db)의 내용을 옮기려면: node db/import-sqlite.js (docs/db-design.md)
 const fs = require("fs");
 const path = require("path");
 const mysql = require("mysql2/promise");

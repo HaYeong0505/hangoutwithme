@@ -53,4 +53,4 @@ async function createSessionMiddleware() {
   });
 }
 
-module.exports = { createSessionMiddleware, DbStore, SESSION_DAYS };
+module.exports = { createSessionMiddleware };

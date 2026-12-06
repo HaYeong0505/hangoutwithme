@@ -10,14 +10,14 @@ const router = express.Router();
 
 // posts = 이 공모전으로 만든 모집글 수 (관리자가 삭제할 때 같이 지워질 개수를 보여 주려고)
 const contestOut = c => ({ id: c.id, t: c.t, h: c.h || "", p: c.p || "", d: c.d || "", info: c.info || "", who: c.who || "",
-  prize: c.prize || "", sub: c.sub || "", url: c.url || "", roles: arr(c.roles), posts: c.posts || 0 });
+  prize: c.prize || "", url: c.url || "", roles: arr(c.roles), posts: c.posts || 0 });
 // 공모전 목록: 누구나 (화면이 처음에 받아서 C에 넣음)
 router.get("/api/contests", async (req, res) => res.json((await db.prepare("SELECT c.*, (SELECT COUNT(*) FROM posts p WHERE p.contest_id=c.id) posts FROM contests c ORDER BY c.id").all()).map(contestOut)));
 // readContest(요청 내용) = 입력값 정리 + 검사. roles는 배열이나 "기획, 디자인" 글자 둘 다 받음
 function readContest(b) {
   b = b || {};
   const v = { t: str(b.t, 100), h: str(b.h, 50), p: str(b.p, 10), d: str(b.d, 10), info: str(b.info, 500), who: str(b.who, 100),
-    prize: str(b.prize, 200), sub: str(b.sub, 200), url: str(b.url, 300),
+    prize: str(b.prize, 200), url: str(b.url, 300),
     roles: [...new Set(textList(Array.isArray(b.roles) ? b.roles : String(b.roles || "").split(","), 20, 10))] };
   if (!v.t || !v.d) return { error: "공모전 이름과 마감일은 꼭 입력해 주세요." };
   if (!isDate(v.d) || (v.p && !isDate(v.p))) return { error: "날짜를 다시 골라 주세요." };
@@ -26,7 +26,7 @@ function readContest(b) {
   if (!v.roles.length) return { error: "참여 가능 직군을 한 개 이상 적어 주세요. (쉼표로 구분)" };
   return { v };
 }
-const CT_COLS = ["t", "h", "p", "d", "info", "who", "prize", "sub", "url"];
+const CT_COLS = ["t", "h", "p", "d", "info", "who", "prize", "url"];
 // 관리자: 공모전 등록 (reqId가 있으면 그 등록 요청을 '등록함'으로 처리하고 요청한 회원에게 알림)
 router.post("/api/admin/contests", requireAdmin, async (req, res) => {
   const { v, error } = readContest(req.body);
@@ -36,7 +36,7 @@ router.post("/api/admin/contests", requireAdmin, async (req, res) => {
     .run(...CT_COLS.map(k => v[k]), JSON.stringify(v.roles), now(), now())).lastInsertRowid;
   const rq = req.body.reqId && (await db.prepare("SELECT * FROM contest_reqs WHERE id=? AND status='open'").get(+req.body.reqId));
   if (rq) {
-    (await db.prepare("UPDATE contest_reqs SET status='done', contest_id=?, handled_at=? WHERE id=?").run(id, now(), rq.id));
+    (await db.prepare("UPDATE contest_reqs SET status='done' WHERE id=?").run(rq.id));
     (await notify(rq.uid, `요청하신 "${rq.title}" 공모전이 주요공모전에 등록됐어요.`, "#contest/" + id)); // [공지·알림]
   }
   res.json({ ok: true, id });

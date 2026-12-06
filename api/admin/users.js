@@ -1,6 +1,6 @@
 // ===== API: 관리자 — 회원 관리 (목록 · 검색 · 상태 바꾸기) =====
 const express = require("express");
-const { DORMANT_DAYS, PURGE_DAYS, SUSPEND_DAYS, REPORT_REASONS } = require("../../lib/config");
+const { PURGE_DAYS, SUSPEND_DAYS } = require("../../lib/config");
 const { notify } = require("../../lib/notify");
 const { findUser, purgeUser, sweep, withdraw } = require("../../lib/users");
 const { now, daysLater } = require("../../lib/util");
@@ -21,7 +21,6 @@ router.get("/api/admin/users", requireAdmin, async (req, res) => {
   res.json(rows.map(u => ({ ...u, purge_at: u.withdrawn_at && u.status === "withdrawn"
     ? new Date(new Date(u.withdrawn_at).getTime() + PURGE_DAYS * 864e5).toISOString() : null })));
 });
-router.get("/api/admin/policy", requireAdmin, async (req, res) => res.json({ DORMANT_DAYS, PURGE_DAYS, SUSPEND_DAYS, REPORT_REASONS }));
 // 계정 상태 바꾸기
 router.post("/api/admin/users/:id/action", requireAdmin, async (req, res) => {
   const t = (await findUser(req.params.id)), { action, days, reason } = req.body || {};

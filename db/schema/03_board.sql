@@ -38,7 +38,6 @@ CREATE TABLE IF NOT EXISTS team_members (
   pid       INT         NOT NULL,
   uid       VARCHAR(40) NOT NULL,
   can_edit  TINYINT     NOT NULL DEFAULT 0 CHECK (can_edit IN (0,1)),          -- 팀장이 준 '수정 권한'
-  joined_at VARCHAR(30) NOT NULL,
   UNIQUE (pid, uid),
   INDEX team_members_uid (uid),
   FOREIGN KEY (pid) REFERENCES posts(id) ON DELETE CASCADE,

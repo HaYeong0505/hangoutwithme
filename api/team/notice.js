@@ -9,7 +9,7 @@ const router = express.Router();
 // 공지
 router.post("/api/teams/:pid/nt", requireMember, async (req, res) => {
   if (!req.editor) return deny(res, "공지는 팀장이나 권한을 받은 팀원만 올릴 수 있어요.");
-  const b = req.body || {}, t = str(b.t, 100), u = str(b.u, 500), f = (await teamFile(req.team.id, b.fid));
+  const b = req.body || {}, t = str(b.t, 100), u = str(b.u, 500), f = (await teamFile(req.team.id, b.fid, "notice"));
   if (!t) return res.status(400).json({ error: "공지 제목을 입력해 주세요." });
   if (u && !isUrl(u)) return res.status(400).json({ error: "링크는 https:// 로 시작해야 해요." });
   if (b.fid && !f) return res.status(400).json({ error: "첨부 파일을 찾을 수 없어요." });

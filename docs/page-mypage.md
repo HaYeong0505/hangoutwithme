@@ -9,7 +9,7 @@
 | 개인 프로필 (소속 · 수상 · 경력·자격증 · 포폴) | ✅ 서버 (`/api/me/profile`) |
 | 지원 현황 · 받은 신청서 | ✅ 서버 (`/api/my/apps`, `/api/my/recv`) |
 | 캘린더 | 위 데이터 + 팀채팅 일정을 모아서 보여 주기만 함 |
-| 프로필 사진 | ✅ 서버 (`/api/me/photo`, 파일은 `uploads/`) |
+| 프로필 사진 | ✅ 서버 (`/api/me/photo`, 파일은 `uploads/profile/`) |
 | 완료된 프로젝트 · 후기 · 별점 | ✅ 서버 (`/api/my/done`, `/api/my/reviews`, `/api/reviews`) → `S.done`, `S.gv`, `S.rv` |
 
 

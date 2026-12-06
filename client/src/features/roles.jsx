@@ -11,7 +11,7 @@ export const slotsOf = t => t.slots || t.need.map(r => ({ r, n: 1, done: false }
 export const openRoles = t => slotsOf(t).filter(s => !s.done).map(s => s.r);
 export const allFilled = t => { const s = slotsOf(t); return s.length > 0 && s.every(x => x.done); };
 // joinedOf(팀, 직무) = 그 직무로 합류한 팀원 수 (t.mem = ["이름(직무)"], 여러 개면 "이름(기획·디자인)")
-export const joinedOf = (t, r) => t.mem.filter(m => { const i = m.lastIndexOf("("); return i > 0 && m.slice(i + 1, -1).split("·").includes(r); }).length;
+const joinedOf = (t, r) => t.mem.filter(m => { const i = m.lastIndexOf("("); return i > 0 && m.slice(i + 1, -1).split("·").includes(r); }).length;
 // <RlS t={팀}/> = 직무 태그 "기획 2명". 다 구한 직무는 회색 + "모집 완료"
 export const RlS = ({ t }) => slotsOf(t).map(s => <span key={s.r} className={"rl" + (s.done ? " off" : "")} title={s.done ? "모집 완료" : "모집 중"}>{s.r} {s.n}명{s.done ? " · 모집 완료" : ""}</span>);
 

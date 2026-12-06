@@ -17,7 +17,7 @@ const St = ({ s }) => { const [t, c] = CQS[s] || [s, "#999"]; return <Badge t={t
 function MyReqs() {
   const [l, setL] = useState([]);
   useEffect(() => { api("/api/my/contest-reqs").then(setL).catch(() => { }); }, []);
-  return l.length ? <><div className="sh">내가 보낸 요청</div>{l.map(r => <div key={r.id} className="it" style={{ padding: "6px 0" }}><span><St s={r.status} />{r.title}</span><span className="m">{r.status === "done" && r.contest_id ? <button className="lnk" data-a="cmGo" data-id={r.contest_id} onClick={on}>보러 가기</button> : r.admin_note ? r.admin_note : fd(r.created_at)}</span></div>)}</> : null;
+  return l.length ? <><div className="sh">내가 보낸 요청</div>{l.map(r => <div key={r.id} className="it" style={{ padding: "6px 0" }}><span><St s={r.status} />{r.title}</span><span className="m">{r.admin_note || fd(r.created_at)}</span></div>)}</> : null;
 }
 function cmReqM() {
   if (!S.user) { toast("로그인 후 요청할 수 있어요."); return authM(); }
@@ -65,7 +65,6 @@ export function cmAct(a, b) {
   const reqOf = id => ((S.adm || {}).contests || []).find(r => r.id === +id);
   switch (a) {
     case "cmReq": return cmReqM();
-    case "cmGo": closeM(); location.hash = "contest/" + d.id; return;
     case "cmReqOk": {
       const title = $("#cqt").value.trim(), url = $("#cqu").value.trim(), note = $("#cqn").value.trim();
       if (!title) return toast("공모전 이름을 적어 주세요."); if (!/^https?:\/\//i.test(url)) return toast("공고 링크는 https:// 로 시작해야 해요.");

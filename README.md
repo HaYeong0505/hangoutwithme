@@ -26,17 +26,12 @@ npm start
 `npm start`는 먼저 `npm run build`로 React 화면을 `client/dist`에 묶은 뒤 서버를 켜요. (1초 정도 걸려요)
 화면 코드를 고치면서 바로바로 보고 싶으면 서버를 켠 채로 새 터미널에서 `npm run dev` → <http://localhost:5173> (고치면 자동 반영, API는 3000번 서버로 넘어가요)
 
-처음 실행하면 MariaDB에 `hangoutwithme` DB와 표가 자동으로 만들어지고, 공모전 목록이 들어가요. `uploads` 폴더도 자동으로 생겨요. **관리자 계정은 서버가 만들지 않아요** — 아래 "관리자 계정"에서 한 번 만들어 주세요.
+처음 실행하면 MariaDB에 `hangoutwithme` DB와 표가 자동으로 만들어지고, 공모전 목록이 들어가요. 업로드 폴더(`uploads/library` 자료 라이브러리 · `uploads/notice` 공지 첨부 · `uploads/profile` 프로필 사진)도 자동으로 생겨요. **관리자 계정은 서버가 만들지 않아요** — 아래 "관리자 계정"에서 한 번 만들어 주세요.
 MySQL을 켜지 않고 서버를 켜면 "MySQL을 Start 했는지 확인해 주세요"라고 나오고 꺼져요.
 
 `git pull`로 새 코드를 받은 뒤에는 `npm install`을 한 번 더 해 주세요. (새로 쓰는 라이브러리가 생겼을 수 있어요. 예: DB 연결 `mysql2`, 메일 `nodemailer`)
 회원·채팅 같은 다른 사람의 데이터는 GitHub에 올라가지 않으니까 각자 빈 상태에서 시작해요.
 
-예전에 쓰던 `data.db`(SQLite)의 내용을 MariaDB로 옮기려면 MySQL을 켠 뒤 한 번 실행하세요. ([docs/db-design.md](docs/db-design.md))
-
-```powershell
-node db/import-sqlite.js
-```
 
 ## 관리자 계정
 
@@ -139,7 +134,7 @@ cloudflared tunnel --url http://127.0.0.1:3000
 | `lib/` | 서버 공통 코드: 설정 · 도우미 · 메일 · DB 도우미 · 시작 작업 |
 | `middleware/` | 미들웨어: 로그인 세션 · 로그인/권한 확인 · 파일 받기 · 화면 파일 공개 · 오류 처리 |
 | `api/` | 기능별 API (회원, 모집글, 지원, 프로필, 후기, 공지·알림, 신고, 팀채팅, 초대, 공모전, 대시보드, 관리자) |
-| `db/` | MariaDB 접속 · 표 정의(`schema/`) · 공모전 목록(`seed.js`) · 예전 data.db 옮기기(`import-sqlite.js`) |
+| `db/` | MariaDB 접속 · 표 정의(`schema/`) · 공모전 목록(`seed.js`) · 관리자 계정 만들기(`seed-admin.js`) |
 | `nginx/` | Nginx 설정 틀(`nginx.conf.template`) · 켜기/끄기(`nginx.js`, `npm run nginx:start`) |
 | `client/` | **화면 (React + Vite)** — 설명: [docs/react.md](docs/react.md) |
 | `client/index.html` | 화면 뼈대 (`#root` 한 칸. React가 채움) |

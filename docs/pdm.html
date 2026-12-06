@@ -58,7 +58,7 @@ th{background:var(--zone);font-weight:700;white-space:nowrap}td.c,td.t{font-fami
 <header class="strip"><div class="in">
 <h1>행아웃윗미 물리 데이터 모델 (PDM)</h1>
 <p>논리 모델을 MariaDB에 실제로 만든 모습입니다. 테이블 · 컬럼 · 타입 · NULL 허용 · 기본값 · 키 · 인덱스 · 외래 키 삭제 규칙까지 <code style="color:#fff">db/schema/01~05.sql</code>(2026-12-06)과 같게 적었습니다.</p>
-<div class="nums"><div><b>29</b><span>테이블</span></div><div><b id="ncol">–</b><span>컬럼</span></div><div><b>48</b><span>외래 키</span></div><div><b id="nidx">–</b><span>보조 인덱스 · UNIQUE</span></div></div>
+<div class="nums"><div><b>29</b><span>테이블</span></div><div><b id="ncol">–</b><span>컬럼</span></div><div><b>46</b><span>외래 키</span></div><div><b id="nidx">–</b><span>보조 인덱스 · UNIQUE</span></div></div>
 <nav class="toc" aria-label="목차"><a href="#env">DB 환경</a><a href="#fig1">① 모집 · 매칭</a><a href="#fig2">② 팀채팅</a><a href="#fig3">③ 계정 · 운영</a><a href="#spec">컬럼 명세</a><a href="#idx">인덱스</a><a href="#fk">외래 키</a><a href="#decisions">물리 설계 결정</a></nav>
 </div></header>
 
@@ -117,7 +117,7 @@ th{background:var(--zone);font-weight:700;white-space:nowrap}td.c,td.t{font-fami
 <div><b>참/거짓 = TINYINT + CHECK</b><code>seen</code> · <code>blinded</code> · <code>can_edit</code> 같은 칸은 TINYINT에 <code>CHECK (x IN (0,1))</code>을 붙였습니다. 상태 값도 CHECK로 허용 목록을 정해 오타가 저장되지 않게 했습니다.</div>
 <div><b>utf8mb4_bin</b>utf8mb4는 이모지까지 저장하고, _bin 정렬은 대소문자를 구분합니다(아이디 <code>Kim</code>과 <code>kim</code>이 다름 — SQLite 때와 같음). 관리자 검색만 <code>LOWER(…) LIKE</code>로 구분 없이 찾습니다.</div>
 <div><b>JSON은 TEXT 한 칸</b><code>profiles.aw · car · pf</code>, <code>contests.roles</code>, <code>team_vt.opts</code>, <code>reports.snap</code>은 JSON 글자입니다. 통째로만 읽고 써서 따로 테이블로 나누지 않았습니다.</div>
-<div><b>파일은 DB 밖</b>업로드한 파일 내용은 <code>uploads/</code> 폴더에 두고, DB에는 파일 이름(<code>files.id</code>, <code>profiles.photo</code>)과 정보만 둡니다. 모집글이 지워지면 행은 CASCADE로 지워지고, 실제 파일은 서버 코드가 지웁니다.</div>
+<div><b>파일은 DB 밖</b>업로드한 파일 내용은 용도별 폴더(<code>uploads/library</code> 자료 · <code>uploads/notice</code> 공지 첨부 · <code>uploads/profile</code> 프로필 사진)에 두고, DB에는 파일 이름(<code>files.id</code>, <code>profiles.photo</code>)과 정보만 둡니다. 모집글이 지워지면 행은 CASCADE로 지워지고, 실제 파일은 서버 코드가 지웁니다.</div>
 </div>
 </div></section>
 
@@ -131,17 +131,17 @@ profiles:["프로필","회원당 최대 1행",["uid|VARCHAR(40)|PF||→ users.id
 sessions:["로그인 세션","express-session 저장소 (시스템)",["sid|VARCHAR(128)|P||세션 ID","sess|TEXT|||세션 내용 JSON","expires|BIGINT|||만료 시각(밀리초)"]],
 app_settings:["서버 설정","세션 비밀 키 · 공모전 시드 기록 (시스템)",["key|VARCHAR(100)|P||예약어라 `key`","value|MEDIUMTEXT|||"]],
 notis:["알림","🔔 회원 알림",["id|INT|PA||","uid|VARCHAR(40)|F||→ users.id CASCADE","text|VARCHAR(300)|||","link|VARCHAR(200)||''|이동할 화면 (#mypage 등)","seen|TINYINT||0|CHECK 0 · 1","created_at|VARCHAR(30)|||"]],
-contests:["공모전","관리자가 등록한 주요공모전",["id|INT|PA||","t|VARCHAR(100)|U||공모전 이름","h|VARCHAR(50)||''|주최","p|VARCHAR(10)||''|접수 시작일","d|VARCHAR(10)|||마감일","info|TEXT||''|소개","who|VARCHAR(100)||''|참가 대상","prize|VARCHAR(200)||''|시상","sub|VARCHAR(200)||''|제출물","url|VARCHAR(300)||''|요강 링크","roles|TEXT||'[]'|참여 가능 직군 JSON","created_at|VARCHAR(30)|||","updated_at|VARCHAR(30)|||"]],
-contest_reqs:["공모전 등록 요청","회원이 보낸 등록 요청",["id|INT|PA||","uid|VARCHAR(40)|F||→ users.id","title|VARCHAR(100)|||","url|VARCHAR(300)||''|","note|VARCHAR(100)||''|","status|VARCHAR(10)||'open'|CHECK open · done · rejected","admin_note|VARCHAR(100)|N||반려 사유","contest_id|INT|FN||→ contests.id SET NULL","created_at|VARCHAR(30)|||","handled_at|VARCHAR(30)|N||"]],
+contests:["공모전","관리자가 등록한 주요공모전",["id|INT|PA||","t|VARCHAR(100)|U||공모전 이름","h|VARCHAR(50)||''|주최","p|VARCHAR(10)||''|접수 시작일","d|VARCHAR(10)|||마감일","info|TEXT||''|소개","who|VARCHAR(100)||''|참가 대상","prize|VARCHAR(200)||''|시상","url|VARCHAR(300)||''|요강 링크","roles|TEXT||'[]'|참여 가능 직군 JSON","created_at|VARCHAR(30)|||","updated_at|VARCHAR(30)|||"]],
+contest_reqs:["공모전 등록 요청","회원이 보낸 등록 요청",["id|INT|PA||","uid|VARCHAR(40)|F||→ users.id","title|VARCHAR(100)|||","url|VARCHAR(300)||''|","note|VARCHAR(100)||''|","status|VARCHAR(10)||'open'|CHECK open · done · rejected","admin_note|VARCHAR(100)|N||반려 사유","created_at|VARCHAR(30)|||"]],
 posts:["모집글(팀)","모집 공고 = 팀",["id|INT|PA||팀 번호","owner|VARCHAR(40)|F||팀장 → users.id","contest_id|INT|F||→ contests.id CASCADE","name|TEXT|||팀명","lv|TINYINT|||CHECK 1~3","cond|TEXT|||모집 조건","descr|TEXT||''|팀 설명","max|TINYINT|||CHECK 2~10 (팀장 포함)","status|VARCHAR(10)||'open'|CHECK open · closed","blinded|TINYINT||0|CHECK 0 · 1","blind_reason|TEXT|N||","done_at|VARCHAR(30)|N||NULL = 진행 중","created_at|VARCHAR(30)|||"]],
 post_roles:["모집 직무","직무별 인원 · 다 구함",["pid|INT|PF||→ posts.id CASCADE","role|VARCHAR(50)|P||","headcount|TINYINT||1|CHECK 1~9","filled|TINYINT||0|1 = 다 구함","sort|INT||0|화면 순서"]],
-team_members:["팀원","팀장도 한 행",["id|INT|PA||","pid|INT|F||→ posts.id CASCADE","uid|VARCHAR(40)|F||→ users.id","can_edit|TINYINT||0|수정 권한","joined_at|VARCHAR(30)|||"]],
+team_members:["팀원","팀장도 한 행",["id|INT|PA||","pid|INT|F||→ posts.id CASCADE","uid|VARCHAR(40)|F||→ users.id","can_edit|TINYINT||0|수정 권한"]],
 member_roles:["팀원 직무","한 팀원이 여러 직무",["mid|INT|PF||→ team_members.id CASCADE","role|VARCHAR(50)|P||"]],
 apps:["지원","지원서 · 처리 기록",["id|INT|PA||","pid|INT|F||→ posts.id CASCADE","uid|VARCHAR(40)|F||→ users.id","role|VARCHAR(50)|||희망 직무","intro|TEXT||''|자기소개서","share_prof|TINYINT||1|프로필 함께 보내기","st|VARCHAR(2)||'w'|CHECK w · p · r · a · rc · x · k","via|VARCHAR(10)||'apply'|CHECK apply · invite","created_at|VARCHAR(30)|||","updated_at|VARCHAR(30)|||","active|TINYINT|GN||IF(st IN ('w','p','a'),1,NULL) PERSISTENT"]],
 invites:["초대","팀장이 링크로 보낸 초대",["id|INT|PA||","pid|INT|F||→ posts.id CASCADE","from_uid|VARCHAR(40)|F||→ users.id","to_uid|VARCHAR(40)|F||→ users.id","role|VARCHAR(50)|||","msg|VARCHAR(30)||''|CHECK 30자 이하","status|VARCHAR(1)||'w'|CHECK w · a · d · c · x","created_at|VARCHAR(30)|||","updated_at|VARCHAR(30)|||","waiting|TINYINT|GN||IF(status='w',1,NULL) PERSISTENT"]],
 reviews:["후기","완료 프로젝트 팀원끼리",["id|INT|PA||","pid|INT|F||→ posts.id CASCADE","from_uid|VARCHAR(40)|F||→ users.id","to_uid|VARCHAR(40)|F||→ users.id · CHECK ≠ from_uid","stars|TINYINT|||CHECK 1~5","body|TEXT||''|","created_at|VARCHAR(30)|||"]],
 bookmarks:["찜","관심 모집글",["uid|VARCHAR(40)|PF||→ users.id","pid|INT|PF||→ posts.id CASCADE","created_at|VARCHAR(30)|||"]],
-files:["첨부파일","업로드 파일 정보 (내용은 uploads/)",["id|VARCHAR(64)|P||무작위 파일 이름","pid|INT|F||→ posts.id CASCADE","uid|VARCHAR(40)|F||→ users.id","name|VARCHAR(200)|||원래 파일 이름","mime|VARCHAR(50)|||","size|BIGINT|||바이트","created_at|VARCHAR(30)|||"]],
+files:["첨부파일","업로드 파일 정보 (내용은 uploads/library · uploads/notice)",["id|VARCHAR(64)|P||무작위 파일 이름","pid|INT|F||→ posts.id CASCADE","folder|VARCHAR(10)|||CHECK library · notice (uploads/ 아래 저장 폴더)","name|VARCHAR(200)|||원래 파일 이름","mime|VARCHAR(50)|||","created_at|VARCHAR(30)|||"]],
 team_nt:["팀 공지","",["id|INT|PA||","pid|INT|F||→ posts.id CASCADE","uid|VARCHAR(40)|F||→ users.id","title|VARCHAR(100)|||","body|TEXT||''|","url|VARCHAR(500)||''|","fid|VARCHAR(64)|FN||→ files.id SET NULL","created_at|VARCHAR(30)|||"]],
 team_msgs:["채팅 메시지","",["id|INT|PA||","pid|INT|F||→ posts.id CASCADE","uid|VARCHAR(40)|F||→ users.id","text|TEXT|||","created_at|VARCHAR(30)|||"]],
 team_msg_ck:["메시지 확인","'✓ 확인' 체크",["mid|INT|PF||→ team_msgs.id CASCADE","uid|VARCHAR(40)|PF||→ users.id"]],
@@ -150,7 +150,7 @@ team_vt:["투표","",["id|INT|PA||","pid|INT|F||→ posts.id CASCADE","uid|VARCH
 team_vt_pick:["투표 선택","한 사람 1표",["vid|INT|PF||→ team_vt.id CASCADE","uid|VARCHAR(40)|PF||→ users.id","opt|INT|||CHECK ≥ 0 (선택지 순번)"]],
 team_ev:["일정","캘린더 · 해야 할 일",["id|INT|PA||","pid|INT|F||→ posts.id CASCADE","uid|VARCHAR(40)|F||→ users.id","d|VARCHAR(10)|||날짜","title|VARCHAR(100)|||","todo|TINYINT||0|CHECK 0 · 1","done|TINYINT||0|CHECK 0 · 1","created_at|VARCHAR(30)|||"]],
 team_av:["가능 시간","시간 조율 1시간 칸",["pid|INT|PF||→ posts.id CASCADE","uid|VARCHAR(40)|PF||→ users.id","d|VARCHAR(10)|P||날짜","h|TINYINT|P||CHECK 0~23"]],
-team_chat_block:["팀 채팅 제한","신고 확인 후 그 팀에서만",["pid|INT|PF||→ posts.id CASCADE","uid|VARCHAR(40)|PF||→ users.id","status|VARCHAR(10)|||CHECK suspended · banned","reason|TEXT|N||","until|VARCHAR(30)|N||","created_at|VARCHAR(30)|||"]],
+team_chat_block:["팀 채팅 제한","신고 확인 후 그 팀에서만",["pid|INT|PF||→ posts.id CASCADE","uid|VARCHAR(40)|PF||→ users.id","status|VARCHAR(10)|||CHECK suspended · banned","until|VARCHAR(30)|N||","created_at|VARCHAR(30)|||"]],
 team_read:["채팅 읽음 위치","안 읽은 수 표시용",["uid|VARCHAR(40)|PF||→ users.id","pid|INT|PF||→ posts.id CASCADE","last_mid|INT||0|마지막으로 읽은 team_msgs.id (FK 아님)"]],
 reports:["신고","모집글 · 회원 · 채팅 신고",["id|INT|PA||","ttype|VARCHAR(10)|||CHECK post · user · msg","tid|VARCHAR(40)|||대상 ID (유형마다 달라 FK 없음)","reporter|VARCHAR(40)|F||→ users.id","reason|VARCHAR(50)|||","detail|TEXT||''|","snap|TEXT|N||채팅 신고 당시 메시지 JSON","status|VARCHAR(10)||'open'|CHECK open · done · rejected","note|TEXT|N||처리 메모","created_at|VARCHAR(30)|||","handled_at|VARCHAR(30)|N||"]],
 notices:["사이트 공지","📢 공지",["id|INT|PA||","title|VARCHAR(100)|||","body|TEXT|||","pin|TINYINT||0|CHECK 0 · 1 (맨 위 고정)","uid|VARCHAR(40)|F||작성 관리자 → users.id","created_at|VARCHAR(30)|||","updated_at|VARCHAR(30)|N||"]],
@@ -159,12 +159,12 @@ const AREA={"계정":["users","profiles","notis","sessions","app_settings"],"공
 const cols=k=>{const c=T[k][2].map(s=>{const[n,t,f,d,x]=s.split("|");return{n,t,f,d,x,pk:f.includes("P"),fk:f.includes("F"),uk:f.includes("U"),nul:f.includes("N"),ai:f.includes("A"),gen:f.includes("G")}});return[...c.filter(x=>x.pk),...c.filter(x=>!x.pk)]};
 
 /* ---------- 외래 키: [자식 테이블, 자식 컬럼, 부모 테이블, ON DELETE, 식별?] ---------- */
-const F=[["profiles","uid","users","CASCADE",1],["notis","uid","users","CASCADE",0],["contest_reqs","uid","users","RESTRICT",0],["contest_reqs","contest_id","contests","SET NULL",0],
+const F=[["profiles","uid","users","CASCADE",1],["notis","uid","users","CASCADE",0],["contest_reqs","uid","users","RESTRICT",0],
 ["posts","owner","users","RESTRICT",0],["posts","contest_id","contests","CASCADE",0],["post_roles","pid","posts","CASCADE",1],["team_members","pid","posts","CASCADE",0],
 ["team_members","uid","users","RESTRICT",0],["member_roles","mid","team_members","CASCADE",1],["apps","pid","posts","CASCADE",0],["apps","uid","users","RESTRICT",0],
 ["invites","pid","posts","CASCADE",0],["invites","from_uid","users","RESTRICT",0],["invites","to_uid","users","RESTRICT",0],["reviews","pid","posts","CASCADE",0],
 ["reviews","from_uid","users","RESTRICT",0],["reviews","to_uid","users","RESTRICT",0],["bookmarks","uid","users","RESTRICT",1],["bookmarks","pid","posts","CASCADE",1],
-["files","pid","posts","CASCADE",0],["files","uid","users","RESTRICT",0],["team_nt","pid","posts","CASCADE",0],["team_nt","uid","users","RESTRICT",0],["team_nt","fid","files","SET NULL",0],
+["files","pid","posts","CASCADE",0],["team_nt","pid","posts","CASCADE",0],["team_nt","uid","users","RESTRICT",0],["team_nt","fid","files","SET NULL",0],
 ["team_msgs","pid","posts","CASCADE",0],["team_msgs","uid","users","RESTRICT",0],["team_msg_ck","mid","team_msgs","CASCADE",1],["team_msg_ck","uid","users","RESTRICT",1],
 ["team_lib","pid","posts","CASCADE",0],["team_lib","uid","users","RESTRICT",0],["team_lib","fid","files","SET NULL",0],["team_vt","pid","posts","CASCADE",0],["team_vt","uid","users","RESTRICT",0],
 ["team_vt_pick","vid","team_vt","CASCADE",1],["team_vt_pick","uid","users","RESTRICT",1],["team_ev","pid","posts","CASCADE",0],["team_ev","uid","users","RESTRICT",0],
@@ -185,36 +185,35 @@ const FIG={
  rel:[
   {f:0,a:["users","t","m"],b:["profiles","b","m"],l:"uid",at:[150,272]},
   {f:2,a:["users","b","m"],b:["contest_reqs","t","m"],l:"uid",at:[150,700]},
-  {f:3,a:["contests","r","m"],b:["contest_reqs","b","m"],v:[[1306,210],[1306,1242],[124,1242]],l:"contest_id",at:[700,1236]},
-  {f:4,a:["users","r",10],b:["posts","t","m"],v:[[240,310],[240,40],[860,40]],l:"owner",at:[560,34]},
-  {f:5,a:["contests","b",100],b:["posts","r",40],l:"contest_id",at:[1080,454]},
-  {f:6,a:["posts","r",180],b:["post_roles","l","m"],c:1020,l:"pid",at:[1040,580]},
-  {f:9,a:["team_members","b","m"],b:["member_roles","t","m"],l:"mid",at:[580,224]},
-  {f:8,a:["users","r",30],b:["team_members","l","m"],c:260,l:"uid",at:[350,131]},
-  {f:11,a:["users","r",80],b:["apps","l","m"],c:400,l:"uid",at:[310,374]},
-  {f:13,a:["users","r",120],b:["invites","l","m"],c:360,l:"from · to_uid",at:[282,412]},
-  {f:16,a:["users","r",160],b:["reviews","l","m"],c:320,l:"from · to_uid",at:[258,452]},
-  {f:18,a:["users","r",200],b:["bookmarks","l","m"],c:280,l:"uid",at:[360,1137]},
-  {f:7,a:["posts","l",20],b:["team_members","r","m"],c:660,l:"pid",at:[700,132]},
-  {f:10,a:["posts","l",80],b:["apps","r","m"],c:670},{f:12,a:["posts","l",140],b:["invites","r","m"],c:690},
-  {f:15,a:["posts","l",200],b:["reviews","r","m"],c:710},{f:19,a:["posts","l",260],b:["bookmarks","r","m"],c:730}]},
+  {f:3,a:["users","r",10],b:["posts","t","m"],v:[[240,310],[240,40],[860,40]],l:"owner",at:[560,34]},
+  {f:4,a:["contests","b",100],b:["posts","r",40],l:"contest_id",at:[1080,454]},
+  {f:5,a:["posts","r",180],b:["post_roles","l","m"],c:1020,l:"pid",at:[1040,580]},
+  {f:8,a:["team_members","b","m"],b:["member_roles","t","m"],l:"mid",at:[580,224]},
+  {f:7,a:["users","r",30],b:["team_members","l","m"],c:260,l:"uid",at:[350,131]},
+  {f:10,a:["users","r",80],b:["apps","l","m"],c:400,l:"uid",at:[310,374]},
+  {f:12,a:["users","r",120],b:["invites","l","m"],c:360,l:"from · to_uid",at:[282,412]},
+  {f:15,a:["users","r",160],b:["reviews","l","m"],c:320,l:"from · to_uid",at:[258,452]},
+  {f:17,a:["users","r",200],b:["bookmarks","l","m"],c:280,l:"uid",at:[360,1137]},
+  {f:6,a:["posts","l",20],b:["team_members","r","m"],c:660,l:"pid",at:[700,132]},
+  {f:9,a:["posts","l",80],b:["apps","r","m"],c:670},{f:11,a:["posts","l",140],b:["invites","r","m"],c:690},
+  {f:14,a:["posts","l",200],b:["reviews","r","m"],c:710},{f:18,a:["posts","l",260],b:["bookmarks","r","m"],c:730}]},
 2:{w:1310,h:950,cap:"그림 ② 팀채팅. posts는 기본 키만 줄여 그렸습니다. 모든 테이블의 uid → users.id 외래 키는 아래 외래 키 표에 있습니다.",
  ent:{team_vt_pick:[24,78],team_vt:[290,60],team_ev:[290,240],team_av:[290,456],team_chat_block:[290,610],team_read:[290,808],posts:[560,420,1],team_nt:[830,60],files:[830,276],team_lib:[830,474],team_msgs:[830,690],team_msg_ck:[1090,712]},
  rel:[
-  {f:34,a:["team_vt","l","m"],b:["team_vt_pick","r","m"],l:"vid",at:[257,114]},
-  {f:32,a:["posts","l",12],b:["team_vt","r","m"],c:545},{f:36,a:["posts","l",32],b:["team_ev","r","m"],c:530},{f:38,a:["posts","l",52],b:["team_av","r","m"],c:500},
-  {f:40,a:["posts","l",72],b:["team_chat_block","r","m"],c:510},{f:42,a:["posts","l",92],b:["team_read","r","m"],c:520},
-  {f:22,a:["posts","r",20],b:["team_nt","l","m"],c:775},{f:20,a:["posts","r",40],b:["files","l","m"],c:790},{f:29,a:["posts","r",60],b:["team_lib","l","m"],c:815},{f:25,a:["posts","r",80],b:["team_msgs","l","m"],c:800},
-  {f:24,a:["files","t","m"],b:["team_nt","b","m"],l:"fid",at:[960,264]},{f:31,a:["files","b","m"],b:["team_lib","t","m"],l:"fid",at:[960,462]},
-  {f:27,a:["team_msgs","r","m"],b:["team_msg_ck","l","m"],l:"mid",at:[1060,732]}]},
+  {f:32,a:["team_vt","l","m"],b:["team_vt_pick","r","m"],l:"vid",at:[257,114]},
+  {f:30,a:["posts","l",12],b:["team_vt","r","m"],c:545},{f:34,a:["posts","l",32],b:["team_ev","r","m"],c:530},{f:36,a:["posts","l",52],b:["team_av","r","m"],c:500},
+  {f:38,a:["posts","l",72],b:["team_chat_block","r","m"],c:510},{f:40,a:["posts","l",92],b:["team_read","r","m"],c:520},
+  {f:20,a:["posts","r",20],b:["team_nt","l","m"],c:775},{f:19,a:["posts","r",40],b:["files","l","m"],c:790},{f:27,a:["posts","r",60],b:["team_lib","l","m"],c:815},{f:23,a:["posts","r",80],b:["team_msgs","l","m"],c:800},
+  {f:22,a:["files","t","m"],b:["team_nt","b","m"],l:"fid",at:[960,264]},{f:29,a:["files","b","m"],b:["team_lib","t","m"],l:"fid",at:[960,462]},
+  {f:25,a:["team_msgs","r","m"],b:["team_msg_ck","l","m"],l:"mid",at:[1060,732]}]},
 3:{w:1090,h:600,cap:"그림 ③ 계정 · 운영 · 시스템. users는 기본 키만 줄여 그렸습니다. reports.tid는 대상 유형마다 다른 테이블을 가리켜 외래 키가 없습니다.",
  ent:{notis:[24,60],reports:[24,262],users:[300,150,1],notice_reads:[580,300],notices:[860,60],sessions:[580,440],app_settings:[860,440]},
  rel:[
   {f:1,a:["users","l",20],b:["notis","r","m"],c:270,l:"uid",at:[262,116]},
-  {f:44,a:["users","l",76],b:["reports","r","m"],c:255,l:"reporter",at:[275,406]},
-  {f:45,a:["users","r",20],b:["notices","l","m"],c:700,l:"uid",at:[600,164]},
-  {f:47,a:["users","r",76],b:["notice_reads","l","m"],c:540,l:"uid",at:[562,318]},
-  {f:46,a:["notices","b","m"],b:["notice_reads","r","m"],l:"nid",at:[988,300]}]}};
+  {f:42,a:["users","l",76],b:["reports","r","m"],c:255,l:"reporter",at:[275,406]},
+  {f:43,a:["users","r",20],b:["notices","l","m"],c:700,l:"uid",at:[600,164]},
+  {f:45,a:["users","r",76],b:["notice_reads","l","m"],c:540,l:"uid",at:[562,318]},
+  {f:44,a:["notices","b","m"],b:["notice_reads","r","m"],l:"nid",at:[988,300]}]}};
 
 /* 논리 모델 좌표(상자 너비 200) → 넓은 상자(270) 좌표: 상자 안쪽은 늘리고, 상자 오른쪽은 밀어냄 */
 for(const fig of Object.values(FIG)){

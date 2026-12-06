@@ -50,4 +50,4 @@ const requireMember = (req, res, next) => requireUser(req, res, async () => {
 });
 const deny = (res, msg) => res.status(403).json({ error: msg });
 
-module.exports = { LOOPBACK_IPS, LOCAL_HOSTS, isLocal, adminBlocked, viewer, requireUser, requireAdmin, isMember, isEditor, requireMember, deny };
+module.exports = { adminBlocked, viewer, requireUser, requireAdmin, isMember, requireMember, deny };

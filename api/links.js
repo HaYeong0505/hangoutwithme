@@ -3,7 +3,7 @@
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
-const { UPLOAD_DIR } = require("../lib/config");
+const { UPLOAD_DIRS } = require("../lib/config");
 const { byCode, linkable } = require("../lib/links");
 const { POST_SQL, slotsOf } = require("../lib/posts");
 const { profOf, ratingOf } = require("../lib/profile");
@@ -34,7 +34,7 @@ router.get("/api/u/:code/photo", requireUser, async (req, res) => {
   const u = (await byCode(String(req.params.code))), p = linkable(u) && (await db.prepare("SELECT photo FROM profiles WHERE uid=?").get(u.id));
   if (!p || !p.photo) return res.status(404).json({ error: "사진이 없어요." });
   res.set({ "Content-Type": p.photo.endsWith(".png") ? "image/png" : "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache" });
-  fs.createReadStream(path.join(UPLOAD_DIR, p.photo)).on("error", () => res.status(404).end()).pipe(res);
+  fs.createReadStream(path.join(UPLOAD_DIRS.profile, p.photo)).on("error", () => res.status(404).end()).pipe(res);
 });
 
 module.exports = router;

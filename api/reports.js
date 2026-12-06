@@ -1,5 +1,5 @@
 // ===== API: 신고 (모집글 · 회원) =====
-// 채팅 신고는 api/teams.js, 신고 처리는 api/admin.js
+// 채팅 신고는 api/team/chat.js, 신고 처리는 api/admin/reports.js. 사유 목록은 화면(store.js의 RPR)과 lib/config.js의 REPORT_REASONS를 같게
 const express = require("express");
 const { REPORT_REASONS } = require("../lib/config");
 const { findPost } = require("../lib/posts");
@@ -10,7 +10,6 @@ const { db } = require("../db");
 const router = express.Router();
 
 // ===== 신고 =====
-router.get("/api/report-reasons", async (req, res) => res.json(REPORT_REASONS));
 router.post("/api/reports", requireUser, async (req, res) => {
   const { ttype, tid, reason, detail } = req.body || {};
   if (!["post", "user"].includes(ttype)) return res.status(400).json({ error: "신고 대상이 올바르지 않아요." });

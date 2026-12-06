@@ -122,7 +122,7 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | `notis` | 회원별 알림: 받는 사람 · 글자 · 누르면 갈 주소(`link`) · 읽음(`seen`). 한 사람당 최근 100개 |
 | `team_nt` · `team_msgs` · `team_msg_ck` · `team_lib` · `team_vt` · `team_vt_pick` · `team_ev` · `team_av` | 팀채팅: 공지 · 채팅 · 확인 체크 · 자료 · 투표 · 투표 선택 · 일정 · 시간 조율 |
 | `team_chat_block` | 팀별 채팅 제한 (`suspended` 기간 정지 + `until` / `banned` 영구. **관리자가 신고를 확인한 뒤에만 생김**) |
-| `files` | 팀채팅 업로드 파일 정보 (실제 파일은 `uploads/` 폴더. 프로필 사진도 같은 폴더) |
+| `files` | 팀채팅 업로드 파일 정보 (실제 파일은 `uploads/library`(자료) · `uploads/notice`(공지 첨부), `folder` 칸이 어느 쪽인지 기억. 프로필 사진은 `uploads/profile`) |
 | `sessions` · `app_settings` | 로그인 세션 · 세션 비밀 키 |
 
 > 이름(작성자 · 지원자 · 채팅 쓴 사람)은 모두 `users.name`에서 가져옴. 새 표 · 칸은 `db/schema/`에 추가 ([db-design.md](db-design.md) 맨 아래).
@@ -233,7 +233,6 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | `GET /api/my/reviews` | 로그인 | `{given: 내가 남긴 후기, recv: 받은 후기}` |
 | `POST /api/reviews` | 완료된 프로젝트의 팀원 | 후기 `{pid, to, s, t}` (나 자신 ✗, 같은 사람 두 번 ✗, 별점 1~5, 300자) |
 | `DELETE /api/reviews/:pid/:to` | 쓴 사람 | 내가 남긴 후기 삭제 |
-| `GET /api/report-reasons` | 누구나 | 신고 사유 목록 |
 | `POST /api/reports` | 로그인 | 모집글/회원 신고 |
 
 ### 공지 · 알림 ([notice.md](notice.md))
@@ -285,7 +284,6 @@ DB는 `db.prepare("SQL").get(...)` = 한 줄 / `.all(...)` = 여러 줄 / `.run(
 | 요청 | 하는 일 |
 |---|---|
 | `GET /api/admin/users?q=&status=` | 회원 목록 · 검색 |
-| `GET /api/admin/policy` | 정책 숫자 (휴면 · 파기 기간 등) |
 | `POST /api/admin/users/:id/action` | 상태 바꾸기 `{action, days, reason}` (suspend · ban · dormant · withdraw · activate · restore · purge · chatBan · chatRestore) |
 | `GET /api/admin/posts?q=` | 모집글 전부 (블라인드 · 탈퇴 회원 글 포함) |
 | `POST /api/admin/posts/:id/blind` | 블라인드 `{blind, reason}` |

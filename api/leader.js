@@ -3,7 +3,7 @@
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
-const { UPLOAD_DIR } = require("../lib/config");
+const { UPLOAD_DIRS } = require("../lib/config");
 const { VISIBLE } = require("../lib/posts");
 const { profOf, ratingOf } = require("../lib/profile");
 const { findUser } = require("../lib/users");
@@ -36,7 +36,7 @@ router.get("/api/posts/:id/leader/photo", requireUser, async (req, res) => {
   const ph = (await db.prepare("SELECT photo FROM profiles WHERE uid=?").get(p.owner));
   if (!ph || !ph.photo) return res.status(404).json({ error: "사진이 없어요." });
   res.set({ "Content-Type": ph.photo.endsWith(".png") ? "image/png" : "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache" });
-  fs.createReadStream(path.join(UPLOAD_DIR, ph.photo)).on("error", () => res.status(404).end()).pipe(res);
+  fs.createReadStream(path.join(UPLOAD_DIRS.profile, ph.photo)).on("error", () => res.status(404).end()).pipe(res);
 });
 
 module.exports = router;
