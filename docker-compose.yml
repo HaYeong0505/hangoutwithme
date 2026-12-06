@@ -4,7 +4,7 @@
 #             → healthcheck가 통과(= 표 만들기까지 끝남)해야 다음으로 넘어감
 #   2) api  : Node(Express) 서버 (/api/...)
 #   3) web  : Nginx (화면 파일 + /api/... 를 api로 넘김)
-# 켜기: docker compose up --build -d   (.env 없이도 켜짐. 비밀번호는 기본값. 강한 비밀번호는 npm run docker:env)
+# 켜기: docker compose up --build -d   (.env 없이도 켜짐. DB는 XAMPP처럼 id root / pw 없음)
 # 시드 데이터(공모전 · 관리자)는 서버가 넣지 않고, 필요할 때 따로 실행:
 #   docker compose run --rm seed-contests   ·   docker compose run --rm -e ADMIN_PW=비밀번호 seed-admin
 # 설명: docs/docker.md
@@ -19,8 +19,8 @@ x-app-env: &app-env
   DB_HOST: db
   DB_PORT: "3306"
   DB_NAME: hangoutwithme
-  DB_USER: hangoutwithme
-  DB_PASSWORD: ${DOCKER_DB_PASSWORD:-hangoutwithme}   # .env에 DOCKER_DB_PASSWORD가 있으면 그 값 (없으면 기본값. DB는 PC로 열지 않아 같은 Compose 안의 api만 접속)
+  DB_USER: root
+  DB_PASSWORD: ""                    # XAMPP처럼 root / 비밀번호 없음 (DB는 PC로 열지 않아 같은 Compose 안의 api · 시드만 접속)
 
 services:
   db:
@@ -30,20 +30,18 @@ services:
       - --character-set-server=utf8mb4        # 이모지까지 저장
       - --collation-server=utf8mb4_bin        # 대소문자 구분 (SQLite · XAMPP 때와 같게)
       - --skip-character-set-client-handshake # .sql 안의 한글(CHECK 값 등)이 깨지지 않게 연결 글자 종류를 위 값으로 고정
+      - --init-file=/docker/db-init.sql       # 켜질 때마다 root를 '비밀번호 없음'으로 맞춤 (예전 볼륨도 포함)
     environment:
-      # 비밀번호는 .env의 DOCKER_DB_ROOT_PASSWORD · DOCKER_DB_PASSWORD (npm run docker:env 가 무작위로 만들어 줌). 없으면 아래 기본값
-      # ※ DB 데이터 볼륨을 처음 만들 때의 비밀번호가 DB에 저장됨 → 나중에 .env 값을 바꿔도 이미 만든 DB의 비밀번호는 안 바뀜
-      MYSQL_ROOT_PASSWORD: ${DOCKER_DB_ROOT_PASSWORD:-hangoutwithme-root}
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"   # id root / pw 없음 (XAMPP와 같게)
       MYSQL_DATABASE: hangoutwithme
-      MYSQL_USER: hangoutwithme
-      MYSQL_PASSWORD: ${DOCKER_DB_PASSWORD:-hangoutwithme}
     volumes:
       - db-data:/var/lib/mysql                          # 데이터 (컨테이너를 지워도 남음)
       - ./db/schema:/docker-entrypoint-initdb.d:ro      # 표 만들기 SQL: 데이터가 비어 있는 처음 한 번만 번호 순서대로 실행됨
-    # 3306은 PC로 열지 않음 (root라 열리면 위험. 같은 Compose 안의 api만 접속)
+      - ./docker/db-init.sql:/docker/db-init.sql:ro     # root 비밀번호 없음으로 맞추기 (위 --init-file)
+    # 3306은 PC로 열지 않음 (root에 비밀번호가 없어서 열면 위험. 같은 Compose 안의 api만 접속)
     healthcheck:
       # 표 만들기 SQL이 끝나고 진짜 서버가 켜진 뒤에야 통과 (그전의 임시 서버는 네트워크를 안 열어서 실패함)
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot --silent"]
       interval: 5s
       timeout: 5s
       retries: 40

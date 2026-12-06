@@ -2,7 +2,9 @@
 
 [← 목차](README.md)
 
-**2026-12-06 Docker 컨테이너화 (react 가지).** DB · 서버 · 웹을 컨테이너 3개로 나눠 `docker compose` 한 번으로 켬. 파일: `Dockerfile` · `docker-compose.yml` · `docker/nginx.conf` · `docker/make-env.js` · `.dockerignore`
+**2026-12-06 Docker 컨테이너화 (react 가지).** DB · 서버 · 웹을 컨테이너 3개로 나눠 `docker compose` 한 번으로 켬. 파일: `Dockerfile` · `docker-compose.yml` · `docker/nginx.conf` · `docker/db-init.sql` · `.dockerignore`
+
+**DB 계정: XAMPP처럼 id `root` / 비밀번호 없음.** (DB는 PC로 열지 않아서 같은 Compose 안의 api · 시드만 접속)
 
 ---
 
@@ -35,15 +37,13 @@
 ```powershell
 docker compose up --build -d
 ```
-이미지를 만들고 db → api → web 순서로 켬 (`npm run docker:up`도 같은 명령). 처음엔 이미지를 받느라 몇 분 걸림. **`.env`가 없어도 켜짐** (DB 비밀번호는 기본값).
+이미지를 만들고 db → api → web 순서로 켬 (`npm run docker:up`도 같은 명령). 처음엔 이미지를 받느라 몇 분 걸림. **`.env`가 없어도 켜짐** (DB는 root / 비밀번호 없음).
 
 시드 데이터는 **서버가 넣지 않음** → 필요할 때 따로 (아래)
 
 ```powershell
 docker compose run --rm seed-contests
 ```
-
-**(선택) 강한 DB 비밀번호:** 기본값 대신 무작위 비밀번호를 쓰려면 **처음 켜기 전에** `npm run docker:env`를 한 번. `.env`에 DB 비밀번호 2개(`DOCKER_DB_ROOT_PASSWORD` · `DOCKER_DB_PASSWORD`)를 무작위로 만들어 붙임 (값은 출력 안 함. 이미 있으면 그대로).
 
 접속: <http://localhost> (web) · 끄기 `npm run docker:down` · 로그 `npm run docker:logs`
 
@@ -70,15 +70,14 @@ docker compose run --rm seed-contests
 
 | 이름 | 기본값 | 설명 |
 |---|---|---|
-| `DOCKER_DB_ROOT_PASSWORD` | `hangoutwithme-root` | DB root 비밀번호. 무작위로 쓰려면 `npm run docker:env` |
-| `DOCKER_DB_PASSWORD` | `hangoutwithme` | 서버가 쓰는 DB 계정(`hangoutwithme`)의 비밀번호 |
 | `WEB_PORT` | `80` | web을 여는 PC 포트. 이미 80번을 쓰는 게 있으면(예: `npm run nginx:start`, XAMPP Apache) 다른 값으로 |
 | `API_PORT` | `3000` | api를 여는 PC 포트. 이미 `npm start`를 켜 뒀으면 다른 값으로 |
 | `MAIL_USER` · `MAIL_PASS` · `MAIL_FROM_NAME` | (없음) | 메일. `.env`에 있으면 api가 읽음 ([mail.md](mail.md)). 없으면 메일만 꺼짐 |
 | `ADMIN_PW` · `ADMIN_ID` · `ADMIN_EMAIL` | (없음) | 관리자 시드가 읽음 |
 
-- **기본 비밀번호의 안전성:** DB(3306)는 PC로 열지 않아서 같은 Compose 안의 `api`만 접속함. 그래도 다른 사람이 쓰는 PC · 서버에 올릴 때는 `npm run docker:env`로 바꿔서 켜기
-- **비밀번호는 DB 볼륨을 처음 만들 때 정해짐:** 나중에 `.env` 값을 바꿔도 이미 만든 DB의 비밀번호는 안 바뀜. 바꾸려면 `docker compose down -v`로 볼륨을 지우고 다시 켜야 함 (**데이터가 사라지니 백업 후**)
+- **DB 비밀번호는 없음 (root / 빈칸):** `docker-compose.yml`이 정함. `.env`의 `DOCKER_DB_*` 줄은 이제 안 씀 (지워도 됨)
+- **안전한 이유:** DB(3306)는 PC로 열지 않아서 같은 Compose 안의 `api` · 시드만 접속함. 3306을 `ports`로 열면 안 됨
+- **예전에 비밀번호를 넣어 만든 볼륨:** DB가 켜질 때마다 `docker/db-init.sql`(`--init-file`)이 root를 비밀번호 없음으로 바꿈 → `docker compose up -d` 한 번이면 됨. 데이터는 그대로
 - `.env`는 이미지에 **넣지 않음**(`.dockerignore`). 컨테이너가 켜질 때 `docker-compose.yml`이 값을 넘겨 줌. DB 접속 정보(`DB_HOST=db` 등)는 compose가 정하므로 `.env`의 XAMPP용 `DB_*`는 컨테이너에 영향 없음
 - 같은 PC에서 **XAMPP 방식과 Docker 방식을 동시에 켜면** 포트(80 · 3000)가 겹침. 하나만 켜거나 `WEB_PORT` · `API_PORT`를 바꾸기
 
@@ -91,10 +90,11 @@ docker compose run --rm seed-contests
 
 | 하고 싶은 것 | 명령 |
 |---|---|
-| DB에 들어가 보기 | `docker compose exec db mysql -uroot -p hangoutwithme` |
-| 백업 (DB) | `docker compose exec -T db mysqldump -uroot -p비밀번호 hangoutwithme > backup.sql` |
+| DB에 들어가 보기 | `docker compose exec db mysql -uroot hangoutwithme` |
+| Adminer로 보기 | `docker run -d --rm --name adminer --network hangoutwithme_default -p 127.0.0.1:8088:8080 adminer` → <http://localhost:8088> 에서 서버 `db` · 사용자 `root` · 비밀번호 **빈칸**. 다 보면 `docker stop adminer` |
+| 백업 (DB) | `docker compose exec -T db mysqldump -uroot hangoutwithme > backup.sql` |
 | 백업 (업로드) | `docker run --rm -v hangoutwithme_uploads:/u -v ${PWD}:/b alpine tar czf /b/uploads.tgz -C /u .` |
-| XAMPP의 기존 데이터를 가져오기 | `mysqldump -u root hangoutwithme > old.sql` 후 `docker compose exec -T db mysql -uroot -p비밀번호 hangoutwithme < old.sql` (표가 이미 있어도 덤프가 `DROP TABLE`로 덮어씀) |
+| XAMPP의 기존 데이터를 가져오기 | `mysqldump -u root hangoutwithme > old.sql` 후 `Get-Content old.sql -Raw | docker compose exec -T db mysql -uroot hangoutwithme` (표가 이미 있어도 덤프가 `DROP TABLE`로 덮어씀) |
 | 기존 업로드 파일(`uploads/` 폴더)을 볼륨에 넣기 | ① `docker compose create api` ② `docker compose cp uploads/. api:/app/uploads/` ③ `docker compose run --rm --no-deps -u root api chown -R node:node /app/uploads` ④ `docker compose up -d` (켤 때 서버가 `library` · `notice` · `profile` 폴더로 나눠 옮김) |
 | **전부 지우고 처음부터** | `docker compose down -v` (볼륨까지 삭제. **데이터가 모두 사라짐**) |
 

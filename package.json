@@ -13,7 +13,6 @@
     "dev": "vite --config client/vite.config.js",
     "seed:contests": "node db/seed-contests.js",
     "seed:admin": "node db/seed-admin.js",
-    "docker:env": "node docker/make-env.js",
     "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
