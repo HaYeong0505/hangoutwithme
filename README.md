@@ -10,20 +10,16 @@
 Docker Desktop만 있으면 돼요 (XAMPP · Node 필요 없음). DB → 서버 → 웹 순서로 켜지고, DB가 처음 켜질 때 `db/schema/*.sql`로 표를 만들어요. ([docs/docker.md](docs/docker.md))
 
 ```powershell
-npm run docker:env
+docker compose up --build -d
 ```
+
+`.env` 없이도 켜져요 (이미지를 처음 받느라 몇 분 걸려요). 공모전 · 관리자 같은 **시드 데이터는 따로** 넣어요 (서버는 데이터를 넣지 않아요):
 
 ```powershell
-npm run docker:up
+docker compose run --rm seed-contests
 ```
 
-공모전 · 관리자 같은 **시드 데이터는 따로** 넣어요 (서버는 데이터를 넣지 않아요):
-
-```powershell
-npm run docker:seed
-```
-
-접속은 <http://localhost> · 관리자는 <http://localhost:3000>. 끄기 `npm run docker:down`. 관리자 계정 만들기와 설정은 [docs/docker.md](docs/docker.md).
+접속은 <http://localhost> · 관리자는 <http://localhost:3000>. 끄기 `docker compose down`. 관리자 계정 만들기와 설정은 [docs/docker.md](docs/docker.md).
 
 ## XAMPP로 직접 실행하기
 

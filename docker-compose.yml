@@ -4,8 +4,9 @@
 #             → healthcheck가 통과(= 표 만들기까지 끝남)해야 다음으로 넘어감
 #   2) api  : Node(Express) 서버 (/api/...)
 #   3) web  : Nginx (화면 파일 + /api/... 를 api로 넘김)
-# 시드 데이터(공모전 · 관리자)는 서버가 넣지 않고, 필요할 때 따로 실행: npm run docker:seed · npm run docker:seed:admin
-# 필요한 비밀번호는 .env에 (npm run docker:env 가 무작위로 만들어 줌): DOCKER_DB_ROOT_PASSWORD · DOCKER_DB_PASSWORD
+# 켜기: docker compose up --build -d   (.env 없이도 켜짐. 비밀번호는 기본값. 강한 비밀번호는 npm run docker:env)
+# 시드 데이터(공모전 · 관리자)는 서버가 넣지 않고, 필요할 때 따로 실행:
+#   docker compose run --rm seed-contests   ·   docker compose run --rm -e ADMIN_PW=비밀번호 seed-admin
 # 설명: docs/docker.md
 
 name: hangoutwithme
@@ -19,7 +20,7 @@ x-app-env: &app-env
   DB_PORT: "3306"
   DB_NAME: hangoutwithme
   DB_USER: hangoutwithme
-  DB_PASSWORD: ${DOCKER_DB_PASSWORD:?.env에 DOCKER_DB_PASSWORD가 필요해요 (npm run docker:env)}
+  DB_PASSWORD: ${DOCKER_DB_PASSWORD:-hangoutwithme}   # .env에 DOCKER_DB_PASSWORD가 있으면 그 값 (없으면 기본값. DB는 PC로 열지 않아 같은 Compose 안의 api만 접속)
 
 services:
   db:
@@ -30,10 +31,12 @@ services:
       - --collation-server=utf8mb4_bin        # 대소문자 구분 (SQLite · XAMPP 때와 같게)
       - --skip-character-set-client-handshake # .sql 안의 한글(CHECK 값 등)이 깨지지 않게 연결 글자 종류를 위 값으로 고정
     environment:
-      MYSQL_ROOT_PASSWORD: ${DOCKER_DB_ROOT_PASSWORD:?.env에 DOCKER_DB_ROOT_PASSWORD가 필요해요 (npm run docker:env)}
+      # 비밀번호는 .env의 DOCKER_DB_ROOT_PASSWORD · DOCKER_DB_PASSWORD (npm run docker:env 가 무작위로 만들어 줌). 없으면 아래 기본값
+      # ※ DB 데이터 볼륨을 처음 만들 때의 비밀번호가 DB에 저장됨 → 나중에 .env 값을 바꿔도 이미 만든 DB의 비밀번호는 안 바뀜
+      MYSQL_ROOT_PASSWORD: ${DOCKER_DB_ROOT_PASSWORD:-hangoutwithme-root}
       MYSQL_DATABASE: hangoutwithme
       MYSQL_USER: hangoutwithme
-      MYSQL_PASSWORD: ${DOCKER_DB_PASSWORD:?.env에 DOCKER_DB_PASSWORD가 필요해요 (npm run docker:env)}
+      MYSQL_PASSWORD: ${DOCKER_DB_PASSWORD:-hangoutwithme}
     volumes:
       - db-data:/var/lib/mysql                          # 데이터 (컨테이너를 지워도 남음)
       - ./db/schema:/docker-entrypoint-initdb.d:ro      # 표 만들기 SQL: 데이터가 비어 있는 처음 한 번만 번호 순서대로 실행됨

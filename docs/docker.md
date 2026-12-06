@@ -33,20 +33,17 @@
 필요한 것: Docker Desktop. (XAMPP · Node는 필요 없음)
 
 ```powershell
-npm run docker:env
+docker compose up --build -d
 ```
-`.env`에 DB 비밀번호 2개(`DOCKER_DB_ROOT_PASSWORD` · `DOCKER_DB_PASSWORD`)를 **무작위로 만들어 붙임** (값은 출력 안 함. 이미 있으면 그대로). XAMPP용 `DB_PASSWORD` 등과는 별개의 이름이라 서로 안 건드림.
-
-```powershell
-npm run docker:up
-```
-이미지를 만들고 db → api → web 순서로 켬. 처음엔 이미지를 받느라 몇 분 걸림.
+이미지를 만들고 db → api → web 순서로 켬 (`npm run docker:up`도 같은 명령). 처음엔 이미지를 받느라 몇 분 걸림. **`.env`가 없어도 켜짐** (DB 비밀번호는 기본값).
 
 시드 데이터는 **서버가 넣지 않음** → 필요할 때 따로 (아래)
 
 ```powershell
-npm run docker:seed
+docker compose run --rm seed-contests
 ```
+
+**(선택) 강한 DB 비밀번호:** 기본값 대신 무작위 비밀번호를 쓰려면 **처음 켜기 전에** `npm run docker:env`를 한 번. `.env`에 DB 비밀번호 2개(`DOCKER_DB_ROOT_PASSWORD` · `DOCKER_DB_PASSWORD`)를 무작위로 만들어 붙임 (값은 출력 안 함. 이미 있으면 그대로).
 
 접속: <http://localhost> (web) · 끄기 `npm run docker:down` · 로그 `npm run docker:logs`
 
@@ -73,13 +70,15 @@ npm run docker:seed
 
 | 이름 | 기본값 | 설명 |
 |---|---|---|
-| `DOCKER_DB_ROOT_PASSWORD` | (필수) | DB root 비밀번호. `npm run docker:env`가 만듦 |
-| `DOCKER_DB_PASSWORD` | (필수) | 서버가 쓰는 DB 계정(`hangoutwithme`)의 비밀번호 |
+| `DOCKER_DB_ROOT_PASSWORD` | `hangoutwithme-root` | DB root 비밀번호. 무작위로 쓰려면 `npm run docker:env` |
+| `DOCKER_DB_PASSWORD` | `hangoutwithme` | 서버가 쓰는 DB 계정(`hangoutwithme`)의 비밀번호 |
 | `WEB_PORT` | `80` | web을 여는 PC 포트. 이미 80번을 쓰는 게 있으면(예: `npm run nginx:start`, XAMPP Apache) 다른 값으로 |
 | `API_PORT` | `3000` | api를 여는 PC 포트. 이미 `npm start`를 켜 뒀으면 다른 값으로 |
 | `MAIL_USER` · `MAIL_PASS` · `MAIL_FROM_NAME` | (없음) | 메일. `.env`에 있으면 api가 읽음 ([mail.md](mail.md)). 없으면 메일만 꺼짐 |
 | `ADMIN_PW` · `ADMIN_ID` · `ADMIN_EMAIL` | (없음) | 관리자 시드가 읽음 |
 
+- **기본 비밀번호의 안전성:** DB(3306)는 PC로 열지 않아서 같은 Compose 안의 `api`만 접속함. 그래도 다른 사람이 쓰는 PC · 서버에 올릴 때는 `npm run docker:env`로 바꿔서 켜기
+- **비밀번호는 DB 볼륨을 처음 만들 때 정해짐:** 나중에 `.env` 값을 바꿔도 이미 만든 DB의 비밀번호는 안 바뀜. 바꾸려면 `docker compose down -v`로 볼륨을 지우고 다시 켜야 함 (**데이터가 사라지니 백업 후**)
 - `.env`는 이미지에 **넣지 않음**(`.dockerignore`). 컨테이너가 켜질 때 `docker-compose.yml`이 값을 넘겨 줌. DB 접속 정보(`DB_HOST=db` 등)는 compose가 정하므로 `.env`의 XAMPP용 `DB_*`는 컨테이너에 영향 없음
 - 같은 PC에서 **XAMPP 방식과 Docker 방식을 동시에 켜면** 포트(80 · 3000)가 겹침. 하나만 켜거나 `WEB_PORT` · `API_PORT`를 바꾸기
 
