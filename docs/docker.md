@@ -91,7 +91,7 @@ docker compose run --rm seed-contests
 | 하고 싶은 것 | 명령 |
 |---|---|
 | DB에 들어가 보기 | `docker compose exec db mysql -uroot hangoutwithme` |
-| Adminer로 보기 | `docker run -d --rm --name adminer --network hangoutwithme_default -p 127.0.0.1:8088:8080 adminer` → <http://localhost:8088> 에서 서버 `db` · 사용자 `root` · 비밀번호 **빈칸**. 다 보면 `docker stop adminer` |
+| Adminer로 보기 | `docker run -d --rm --name adminer-nopw --network hangoutwithme_default -p 127.0.0.1:8089:8080 -v "${PWD}\docker\adminer-nopw.php:/var/www/html/plugins-enabled/nopw.php:ro" adminer` → <http://localhost:8089> 에서 서버 `db` · 사용자 `root` · 비밀번호 **빈칸**. 다 보면 `docker stop adminer-nopw`. (Adminer는 기본으로 빈 비밀번호 로그인을 막아서 [docker/adminer-nopw.php](../docker/adminer-nopw.php)로 허용. 이 파일 없이 켠 Adminer는 "비밀번호 없이 접속 불가"가 뜸) |
 | 백업 (DB) | `docker compose exec -T db mysqldump -uroot hangoutwithme > backup.sql` |
 | 백업 (업로드) | `docker run --rm -v hangoutwithme_uploads:/u -v ${PWD}:/b alpine tar czf /b/uploads.tgz -C /u .` |
 | XAMPP의 기존 데이터를 가져오기 | `mysqldump -u root hangoutwithme > old.sql` 후 `Get-Content old.sql -Raw | docker compose exec -T db mysql -uroot hangoutwithme` (표가 이미 있어도 덤프가 `DROP TABLE`로 덮어씀) |
