@@ -24,7 +24,7 @@ const express = require("express");
 require("./lib/config");   // .env 읽기 · 업로드 폴더 만들기
 require("./lib/mail");     // [메일] 켜짐/꺼짐 표시
 const { init } = require("./db");                 // DB(MariaDB) 접속 · 표 만들기 · 공모전 목록 추가
-const { startup } = require("./lib/startup");     // 관리자 계정 자동 생성 · 계정 상태 정리 (1시간마다)
+const { startup } = require("./lib/startup");     // 관리자 유무 안내 · 계정 상태 정리 (1시간마다)
 const { createSessionMiddleware } = require("./middleware/session");
 
 // DB는 따로 켜진 프로그램(MariaDB)이라 접속을 기다린 뒤에 서버를 켬

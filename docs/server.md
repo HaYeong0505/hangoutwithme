@@ -17,7 +17,7 @@
 | `lib/config.js` | `.env` 읽기 · 업로드 폴더(`UPLOAD_DIR`) · 정책 값(`DORMANT_DAYS` · `PURGE_DAYS` · `SUSPEND_DAYS` · `REPORT_REASONS`) |
 | `lib/util.js` | 어디서나 쓰는 작은 도우미 (DB 안 씀): `now` · `daysAgo` · `daysLater` · `fmt` · `ymd` · `str` · `isDate` · `isUrl` · `textList` · `arr` |
 | `lib/mail.js` | 메일 보내기 `sendMail` · 가입 축하 메일 ([mail.md](mail.md)) |
-| `lib/startup.js` | 서버 켤 때 한 번: 관리자 계정 자동 생성 · 고유 링크 코드 채우기 · 1시간마다 `sweep()` |
+| `lib/startup.js` | 서버 켤 때 한 번: 관리자가 없으면 만드는 법 안내(만들지는 않음, `db/seed-admin.js`) · 고유 링크 코드 채우기 · 1시간마다 `sweep()` |
 | `lib/users.js` | 회원: `findUser` · `pub` · `newCode` · `withdraw`(탈퇴) · `purgeUser`(파기) · `sweep`(상태 정리) · `GONE` |
 | `lib/posts.js` | 모집글: `POST_SQL` · `findPost` · `VISIBLE` · `postOut` · `deletePost` · `postPeople` + 모집 직무 `slotsOf` · `needOf` · `openRole` · `setSlots` |
 | `lib/team.js` | 팀원: `memOf` · `teamSize` · `inTeam` · `addMember` + 이 팀 채팅 상태 `chatState` · `chatUntil` |

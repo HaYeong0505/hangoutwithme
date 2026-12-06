@@ -11,6 +11,7 @@
     "start": "node server.js",
     "build": "vite build --config client/vite.config.js",
     "dev": "vite --config client/vite.config.js",
+    "seed:admin": "node db/seed-admin.js",
     "nginx:start": "node nginx/nginx.js start",
     "nginx:stop": "node nginx/nginx.js stop",
     "nginx:reload": "node nginx/nginx.js reload",
