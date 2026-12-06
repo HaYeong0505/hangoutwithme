@@ -1,0 +1,106 @@
+# ===== 행아웃윗미 Docker Compose =====
+# 켜는 순서 (depends_on이 지켜 줌):
+#   1) db   : MariaDB가 켜지고, 처음 한 번 db/schema/*.sql 이 번호 순서대로 실행되어 표가 만들어짐
+#             → healthcheck가 통과(= 표 만들기까지 끝남)해야 다음으로 넘어감
+#   2) api  : Node(Express) 서버 (/api/...)
+#   3) web  : Nginx (화면 파일 + /api/... 를 api로 넘김)
+# 시드 데이터(공모전 · 관리자)는 서버가 넣지 않고, 필요할 때 따로 실행: npm run docker:seed · npm run docker:seed:admin
+# 필요한 비밀번호는 .env에 (npm run docker:env 가 무작위로 만들어 줌): DOCKER_DB_ROOT_PASSWORD · DOCKER_DB_PASSWORD
+# 설명: docs/docker.md
+
+name: hangoutwithme
+
+x-app-env: &app-env
+  NODE_ENV: production
+  HOST: 0.0.0.0                      # 컨테이너 안에서는 모든 곳에서 받아야 web(Nginx)이 접속할 수 있음. 밖(PC)에는 아래 ports가 127.0.0.1로만 엶
+  PORT: "3000"
+  TRUST_DOCKER_HOST: "1"             # 관리자 로컬 접속 확인에서 도커 게이트웨이를 '이 PC'로 봄 (middleware/auth.js)
+  DB_HOST: db
+  DB_PORT: "3306"
+  DB_NAME: hangoutwithme
+  DB_USER: hangoutwithme
+  DB_PASSWORD: ${DOCKER_DB_PASSWORD:?.env에 DOCKER_DB_PASSWORD가 필요해요 (npm run docker:env)}
+
+services:
+  db:
+    image: mariadb:10.4                # XAMPP의 MariaDB와 같은 10.4
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4        # 이모지까지 저장
+      - --collation-server=utf8mb4_bin        # 대소문자 구분 (SQLite · XAMPP 때와 같게)
+      - --skip-character-set-client-handshake # .sql 안의 한글(CHECK 값 등)이 깨지지 않게 연결 글자 종류를 위 값으로 고정
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DOCKER_DB_ROOT_PASSWORD:?.env에 DOCKER_DB_ROOT_PASSWORD가 필요해요 (npm run docker:env)}
+      MYSQL_DATABASE: hangoutwithme
+      MYSQL_USER: hangoutwithme
+      MYSQL_PASSWORD: ${DOCKER_DB_PASSWORD:?.env에 DOCKER_DB_PASSWORD가 필요해요 (npm run docker:env)}
+    volumes:
+      - db-data:/var/lib/mysql                          # 데이터 (컨테이너를 지워도 남음)
+      - ./db/schema:/docker-entrypoint-initdb.d:ro      # 표 만들기 SQL: 데이터가 비어 있는 처음 한 번만 번호 순서대로 실행됨
+    # 3306은 PC로 열지 않음 (root라 열리면 위험. 같은 Compose 안의 api만 접속)
+    healthcheck:
+      # 표 만들기 SQL이 끝나고 진짜 서버가 켜진 뒤에야 통과 (그전의 임시 서버는 네트워크를 안 열어서 실패함)
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 10s
+
+  api:
+    build: { context: ., target: api }
+    image: hangoutwithme-api
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    env_file:
+      - path: .env                     # 메일(MAIL_*) 같은 설정. 없어도 됨 (메일만 꺼짐)
+        required: false
+    environment:
+      <<: *app-env
+    volumes:
+      - uploads:/app/uploads           # 업로드 파일 (library · notice · profile)
+    ports:
+      - "127.0.0.1:${API_PORT:-3000}:3000"   # 관리자는 여기로 직접 접속 (http://localhost:3000). 이 PC에서만 열림
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/contests').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  web:
+    build: { context: ., target: web }
+    image: hangoutwithme-web
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${WEB_PORT:-80}:80"       # 일반 접속 + Cloudflare 터널은 여기로 (cloudflared tunnel --url http://localhost:80)
+
+  # ---- 시드 데이터: 필요할 때만 따로 실행 (평소 docker compose up에는 안 켜짐) ----
+  seed-contests:
+    profiles: [seed]
+    build: { context: ., target: api }
+    image: hangoutwithme-api
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      <<: *app-env
+    command: ["node", "db/seed-contests.js"]
+
+  seed-admin:
+    profiles: [seed]
+    build: { context: ., target: api }
+    image: hangoutwithme-api
+    depends_on:
+      db: { condition: service_healthy }
+    env_file:
+      - path: .env                     # ADMIN_PW (필수) · ADMIN_ID · ADMIN_EMAIL
+        required: false
+    environment:
+      <<: *app-env
+    command: ["node", "db/seed-admin.js"]
+
+volumes:
+  db-data:
+  uploads:

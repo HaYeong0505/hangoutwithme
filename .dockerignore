@@ -1,0 +1,17 @@
+# Docker 이미지에 넣지 않을 것 (비밀 · 큰 것 · 이미지에서 다시 만드는 것)
+.git
+.gitignore
+node_modules
+client/node_modules
+client/dist
+uploads
+.env
+.env.*
+*.log
+data.db*
+docs
+nginx
+.vscode
+.claude
+Dockerfile
+docker-compose.yml

@@ -1,11 +1,31 @@
 # 행아웃윗미
 
 공모전에 같이 나갈 팀원을 찾고, 팀이 꾸려지면 팀채팅으로 협업하는 학교 프로젝트예요.
-화면은 React(Vite로 빌드), Node.js(Express) 서버 하나가 화면 파일과 API를 함께 제공하고, 데이터는 XAMPP의 MariaDB(MySQL)에 저장돼요.
+화면은 React(Vite로 빌드), Node.js(Express) 서버 하나가 화면 파일과 API를 함께 제공하고, 데이터는 MariaDB(MySQL)에 저장돼요. **Docker로 한 번에 켜거나**(아래 "Docker로 실행하기") XAMPP의 MariaDB로 직접 켤 수 있어요.
 
 !!작업방법은 WIKI에 있어요 읽고 작업해주세요
 
-## 처음 실행하기
+## Docker로 실행하기 (추천)
+
+Docker Desktop만 있으면 돼요 (XAMPP · Node 필요 없음). DB → 서버 → 웹 순서로 켜지고, DB가 처음 켜질 때 `db/schema/*.sql`로 표를 만들어요. ([docs/docker.md](docs/docker.md))
+
+```powershell
+npm run docker:env
+```
+
+```powershell
+npm run docker:up
+```
+
+공모전 · 관리자 같은 **시드 데이터는 따로** 넣어요 (서버는 데이터를 넣지 않아요):
+
+```powershell
+npm run docker:seed
+```
+
+접속은 <http://localhost> · 관리자는 <http://localhost:3000>. 끄기 `npm run docker:down`. 관리자 계정 만들기와 설정은 [docs/docker.md](docs/docker.md).
+
+## XAMPP로 직접 실행하기
 
 - [Node.js](https://nodejs.org) 20.12 이상 (설정 파일 `.env`를 읽는 기능이 20.12부터 있어요)
 - [XAMPP](https://www.apachefriends.org) (안에 든 MariaDB를 DB로 써요)
@@ -26,7 +46,7 @@ npm start
 `npm start`는 먼저 `npm run build`로 React 화면을 `client/dist`에 묶은 뒤 서버를 켜요. (1초 정도 걸려요)
 화면 코드를 고치면서 바로바로 보고 싶으면 서버를 켠 채로 새 터미널에서 `npm run dev` → <http://localhost:5173> (고치면 자동 반영, API는 3000번 서버로 넘어가요)
 
-처음 실행하면 MariaDB에 `hangoutwithme` DB와 표가 자동으로 만들어지고, 공모전 목록이 들어가요. 업로드 폴더(`uploads/library` 자료 라이브러리 · `uploads/notice` 공지 첨부 · `uploads/profile` 프로필 사진)도 자동으로 생겨요. **관리자 계정은 서버가 만들지 않아요** — 아래 "관리자 계정"에서 한 번 만들어 주세요.
+처음 실행하면 MariaDB에 `hangoutwithme` DB와 표가 자동으로 만들어져요. **공모전 목록은 서버가 넣지 않아요** — 한 번 `npm run seed:contests`로 넣어 주세요(`db/seed.js`의 `CONTESTS`를 넣음. 여러 번 실행해도 안전해요). 업로드 폴더(`uploads/library` 자료 라이브러리 · `uploads/notice` 공지 첨부 · `uploads/profile` 프로필 사진)도 자동으로 생겨요. **관리자 계정은 서버가 만들지 않아요** — 아래 "관리자 계정"에서 한 번 만들어 주세요.
 MySQL을 켜지 않고 서버를 켜면 "MySQL을 Start 했는지 확인해 주세요"라고 나오고 꺼져요.
 
 `git pull`로 새 코드를 받은 뒤에는 `npm install`을 한 번 더 해 주세요. (새로 쓰는 라이브러리가 생겼을 수 있어요. 예: DB 연결 `mysql2`, 메일 `nodemailer`)

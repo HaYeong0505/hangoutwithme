@@ -1,5 +1,6 @@
 // ===== 공모전 전용 파일 =====
-// 아래 CONTESTS 목록에 공모전을 적고 서버를 다시 켜면(Ctrl+C → node server.js) DB에 추가됨.
+// 아래 CONTESTS 목록에 공모전을 적고 `npm run seed:contests`(Docker는 `npm run docker:seed`)를 실행하면 DB에 추가됨.
+// 서버를 켤 때는 넣지 않음 (시드 데이터는 직접 실행할 때만 들어감).
 //
 // 알아둘 것
 //   · 이 파일의 공모전은 한 번만 들어감. 관리자 화면에서 지우거나 고친 것은 다시 켜도 되살아나거나 되돌아가지 않음
@@ -204,7 +205,7 @@ function check(c) {
   return { v };
 }
 
-// addContests(db) = 목록에서 아직 안 넣은 공모전만 DB에 넣음 (서버를 켤 때 db/index.js가 부름)
+// addContests(db) = 목록에서 아직 안 넣은 공모전만 DB에 넣음 (db/seed-contests.js가 부름)
 async function addContests(db) {
   if (!CONTESTS.length) return;
   const row = await db.prepare("SELECT `value` FROM app_settings WHERE `key`=?").get(KEY);
@@ -226,4 +227,4 @@ async function addContests(db) {
   if (added) console.log(`[공모전] db/seed.js에서 공모전 ${added}개를 추가했어요.`);
 }
 
-module.exports = { addContests };
+module.exports = { addContests, CONTESTS };

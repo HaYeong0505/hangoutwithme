@@ -2,14 +2,13 @@
 // XAMPP의 MySQL(MariaDB)을 켜 둔 상태에서 서버를 켜야 함
 // 1) 접속 정보는 .env (없으면 기본값: 이 PC의 3306번, root / 비밀번호 없음, DB 이름 hangoutwithme)
 // 2) init(): DB가 없으면 만들고 → schema/ 폴더의 .sql을 번호 순서대로 실행 (CREATE TABLE IF NOT EXISTS라서 몇 번 실행해도 됨)
-//            → seed.js(공모전 전용 파일)에 적은 공모전 중 아직 안 넣은 것을 넣음
+//            (시드 데이터는 따로: npm run seed:contests · npm run seed:admin)
 // 3) db.prepare(SQL).get(...) / .all(...) / .run(...) 로 씀 (SQLite 때와 같은 모양, 대신 앞에 await)
 //    db.transaction(async () => { ... })() = 안의 저장을 "전부 성공 아니면 전부 취소"로 묶음
 const fs = require("fs");
 const path = require("path");
 const mysql = require("mysql2/promise");
 const { AsyncLocalStorage } = require("async_hooks");
-const { addContests } = require("./seed");
 
 const CONFIG = {
   host: process.env.DB_HOST || "127.0.0.1",
@@ -86,10 +85,9 @@ async function createSchema() {
   }
 }
 
-// init() = 표 만들기 → seed.js의 새 공모전 넣기 (서버를 켤 때 한 번)
+// init() = 표 만들기 (서버를 켤 때 한 번). 시드 데이터(공모전 · 관리자)는 서버가 넣지 않음 → db/seed-contests.js · db/seed-admin.js
 async function init() {
   await createSchema();
-  await addContests(db);
 }
 
 module.exports = { db, init, createSchema, CONFIG };

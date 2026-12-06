@@ -65,6 +65,12 @@ client/index.html  #root 한 칸                   Express 웹 서버
 
 ---
 
+## Docker
+
+[docker.md](docker.md) — DB · 서버 · 웹 컨테이너 구조 · 켜는 순서 · 시드 데이터를 따로 넣는 법 · 관리자 로그인 · 데이터 백업
+
+---
+
 ## Nginx
 
 [nginx.md](nginx.md) — Node 서버 앞의 Nginx(리버스 프록시): 구조 · 켜는 순서 · 설정 이유

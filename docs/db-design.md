@@ -29,9 +29,11 @@
 |---|---|
 | `db/schema/01_account.sql` ~ `05_admin.sql` | 표 정의. **서버를 켤 때마다 번호 순서대로 실행** (`CREATE TABLE IF NOT EXISTS`라서 이미 있으면 그대로) |
 | `db/schema/06_cleanup.sql` | 예전 DB에 남은 **안 쓰는 칸 지우기** (아래 '쓰지 않는 칸 정리'). 새 DB에서는 아무것도 안 함 |
+| `db/schema/07_upload_folders.sql` | `files.folder` 칸 추가 ([업로드 폴더](#업로드-폴더-2026-12-06-07_upload_folderssql)) |
+| `db/seed-contests.js` | 공모전 시드 넣기 (`npm run seed:contests`, Docker는 `npm run docker:seed`). `seed.js`의 `addContests`를 부름 |
 | `db/seed-admin.js` | 관리자 계정 만들기 (`npm run seed:admin`, 비밀번호는 `.env`의 `ADMIN_PW`). 서버는 관리자 계정을 만들지 않음 |
-| `db/index.js` | MariaDB 접속(`mysql2`) · DB가 없으면 만들기 · 스키마 실행 · `seed.js`의 새 공모전 추가. `db.prepare(SQL).get/all/run(...)`(앞에 `await`) · `db.transaction(async () => …)()` 제공. `lib/` · `api/` 파일들이 `require("../db")`로 가져다 씀 |
-| `db/seed.js` | **공모전 전용 파일.** `CONTESTS` 목록에 적고 서버를 다시 켜면 추가됨. 한 번 넣은 이름은 `app_settings`(`seed_contests`)에 기억 → 관리자 화면에서 지우거나 고쳐도 되살아나지 않음. 잘못 적은 항목은 서버 창에 이유를 알려 주고 건너뜀 |
+| `db/index.js` | MariaDB 접속(`mysql2`) · DB가 없으면 만들기 · 스키마 실행. `db.prepare(SQL).get/all/run(...)`(앞에 `await`) · `db.transaction(async () => …)()` 제공. `lib/` · `api/` 파일들이 `require("../db")`로 가져다 씀 |
+| `db/seed.js` | **공모전 전용 파일.** `CONTESTS` 목록에 적고 `npm run seed:contests`(Docker는 `npm run docker:seed`)를 실행하면 추가됨. **서버를 켤 때는 넣지 않음.** 한 번 넣은 이름은 `app_settings`(`seed_contests`)에 기억 → 관리자 화면에서 지우거나 고쳐도 되살아나지 않음. 잘못 적은 항목은 서버 창에 이유를 알려 주고 건너뜀 |
 
 > 테스트용으로 다른 DB를 쓰려면 환경변수 `DB_NAME` (예: `$env:DB_NAME="hwm_test"; node server.js`)
 

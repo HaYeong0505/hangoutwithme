@@ -83,7 +83,7 @@ async function main() {
   // 주소: 127.0.0.1 = 이 PC 안에서 온 접속만 받음. 같은 와이파이의 다른 사람이 http://내PC주소:3000 으로
   //   (암호화 없이) 직접 들어오지 못하게 막음. 밖에서는 Nginx · Cloudflare 터널(HTTPS)로만 들어옴
   const PORT = +process.env.PORT || 3000, HOST = process.env.HOST || "127.0.0.1";
-  app.listen(PORT, HOST, () => console.log(`서버가 켜졌어요: http://localhost:${PORT}/ (이 PC에서만 접속 가능)`));
+  app.listen(PORT, HOST, () => console.log(`서버가 켜졌어요: http://localhost:${PORT}/ ${HOST === "127.0.0.1" ? "(이 PC에서만 접속 가능)" : "(받는 주소 " + HOST + ")"}`));
 }
 
 main().catch(e => {
